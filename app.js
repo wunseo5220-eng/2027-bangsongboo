@@ -39,8 +39,9 @@ const DB = {
       return;
     }
     if (!this.key) { this.role = null; this.loaded = true; return; }
-    const r = await fetch(API_URL + "?key=" + encodeURIComponent(this.key) + "&t=" + Date.now());
-    const j = await r.json();
+    let j;
+    try { const r = await fetch(API_URL + "?key=" + encodeURIComponent(this.key) + "&t=" + Date.now()); j = JSON.parse(await r.text()); }
+    catch (e) { this.loaded = true; throw new Error("연결 실패: 구글 시트 웹 앱이 응답하지 않습니다 (배포 액세스 권한이 '모든 사용자'인지 확인)"); }
     if (!j.ok) { this.role = null; this.loaded = true; throw new Error(j.error || "불러오기 실패"); }
     this.role = j.role;
     COLS.forEach(c => this.data[c] = j.data[c] || []);
@@ -683,7 +684,7 @@ function askKey() {
     async fd => {
       DB.key = fd.key.trim(); store.set("bc-key", DB.key);
       try { await DB.load(); await maybeSeed(); toast(DB.role === "admin" ? "지도교사로 접속했습니다" : "부원으로 접속했습니다"); }
-      catch (e) { DB.key = ""; store.del("bc-key"); toast("키가 맞지 않습니다"); updateTop(); render(); return false; }
+      catch (e) { DB.key = ""; store.del("bc-key"); toast(e.message === "bad key" ? "키가 맞지 않습니다 (시트 코드의 키와 다름)" : e.message); updateTop(); render(); return false; }
       updateTop(); render();
     });
   const lo = $("#logout"); if (lo) lo.onclick = () => { DB.key = ""; DB.role = null; store.del("bc-key"); $("#dlg").close(); updateTop(); render(); toast("키를 지웠습니다"); };
