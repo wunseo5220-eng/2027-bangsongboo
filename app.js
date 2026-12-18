@@ -193,7 +193,7 @@ VIEWS.home = () => {
   const next = DB.data.schedule.filter(s => +s.month === nextMon);
   const t = today();
   const att = DB.data.attendance.filter(a => a.date === t);
-  const openPhones = DB.data.phones.filter(p => p.returned !== "Y");
+  const phoneWait = DB.data.phones.filter(p => p.approved !== "Y");
   const pending = DB.data.requests.filter(r => r.status === "대기");
   const monthTasks = DB.data.tasks.filter(x => (x.date || "").slice(0, 7) === t.slice(0, 7));
   const li = s => `<li class="${s.done === "Y" ? "done" : ""}"><span class="dot" style="background:${kindOf(s.title)[1]}"></span><span class="t">${esc(s.title)}${s.date ? `<span class="d">${esc(s.date)}</span>` : ""}</span></li>`;
@@ -207,7 +207,7 @@ VIEWS.home = () => {
     <div class="stat"><small>활동 부원 <span style="font-weight:500">(${GRADES.map(g => g + "학년 " + members().filter(m => gradeOf(m) === g).length).join(" · ")})</span></small><b>${members().length}명</b></div>
     <div class="stat"><small>오늘 출석</small><b>${att.filter(a => a.status === "출석" || a.status === "지각").length}/${members().length}</b></div>
     <div class="stat"><small>이번 달 업무 기록</small><b>${monthTasks.length}건</b></div>
-    <div class="stat"><small>미반납 핸드폰</small><b style="color:${openPhones.length ? "var(--coral)" : "inherit"}">${openPhones.length}대</b></div>
+    <a class="stat" href="#phones" style="text-decoration:none"><small>핸드폰 허가 대기</small><b style="color:${phoneWait.length ? "var(--coral)" : "inherit"}">${phoneWait.length}건</b></a>
   </div>
   ${(() => { const tv = DB.data.videos.filter(x => x.date === today() && x.done !== "Y").sort((a, b) => String(a.period).localeCompare(String(b.period), "ko", { numeric: true }));
     return tv.length ? `<div class="card" style="border-color:var(--coral)"><div class="row"><h3 style="margin:0">📺 오늘 영상송출</h3><span class="sp"></span><a href="#videos" class="btn g s" style="text-decoration:none">영상송출 탭 →</a></div>
@@ -560,34 +560,32 @@ function taskForm(t) {
   draw();
 }
 
-// ───── 핸드폰 관리대장
-let phoneOpenOnly = false, phoneMonth = today().slice(0, 7);
+// ───── 핸드폰 관리대장 (사용 날짜·사유·선생님 허가만 기록)
+let phoneWaitOnly = false, phoneMonth = today().slice(0, 7);
 VIEWS.phones = () => {
-  let list = DB.data.phones.slice().sort((a, b) => (b.date + b.out).localeCompare(a.date + a.out));
-  const open = list.filter(p => p.returned !== "Y");
-  list = phoneOpenOnly ? open : list.filter(p => (p.date || "").slice(0, 7) === phoneMonth);
+  let list = DB.data.phones.slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const wait = list.filter(p => p.approved !== "Y");
+  list = phoneWaitOnly ? wait : list.filter(p => (p.date || "").slice(0, 7) === phoneMonth);
   return `<h2>📱 핸드폰 사용 관리대장</h2>
-  <p class="lead">방송실에서 핸드폰을 사용할 때는 <span class="hl">사용 전에 기록</span>하고, 선생님 허가 체크를 받은 뒤 사용합니다. 다 쓰면 <b>반납</b>을 누릅니다.</p>
+  <p class="lead">업무 때문에 핸드폰을 내지 않을 때 <span class="hl">사용 날짜와 사유</span>를 기록하고, 선생님 허가 체크를 받습니다.</p>
   <div class="card"><h3>사용 기록하기</h3><div class="form" id="phForm">
     <label class="f">학생<select name="sid" required>${memberOptions("")}</select></label>
-    <label class="f" style="max-width:160px">날짜<input type="date" name="date" value="${today()}"></label>
-    <label class="f" style="max-width:120px">사용 시작<input type="time" name="out" value="${nowHM()}"></label>
-    <label class="f" style="min-width:200px;flex:2">사용 사유<input name="reason" placeholder="예: 행사 사진 촬영, 방송 음원 전송"></label>
+    <label class="f" style="max-width:170px">사용 날짜<input type="date" name="date" value="${today()}"></label>
+    <label class="f" style="min-width:200px;flex:2">사용 사유<input name="reason" placeholder="예: 체육대회 사진 촬영, 방송 음원 전송"></label>
     <button class="btn c" id="phAdd">기록</button></div></div>
-  <div class="row" style="margin-bottom:10px"><div class="tabs2" style="margin:0"><button data-po="0" class="${phoneOpenOnly ? "" : "on"}">월별 기록</button><button data-po="1" class="${phoneOpenOnly ? "on" : ""}">미반납만 (${open.length})</button></div>
-    ${phoneOpenOnly ? "" : `<input type="month" id="pMonth" value="${phoneMonth}" style="max-width:170px">`}</div>
-  <div class="card tw">${list.length ? `<table><tr><th>날짜</th><th>학생</th><th>시작</th><th>사유</th><th>선생님 허가</th><th>반납</th><th></th></tr>
-    ${list.map(p => `<tr><td>${fmtDate(p.date)}</td><td><b>${esc(label(p.sid))}</b></td><td>${esc(p.out)}</td>
-      <td>${esc(p.reason)}</td>
+  <div class="row" style="margin-bottom:10px"><div class="tabs2" style="margin:0"><button data-pw="0" class="${phoneWaitOnly ? "" : "on"}">월별 기록</button><button data-pw="1" class="${phoneWaitOnly ? "on" : ""}">허가 대기 (${wait.length})</button></div>
+    ${phoneWaitOnly ? "" : `<input type="month" id="pMonth" value="${phoneMonth}" style="max-width:170px">`}</div>
+  <div class="card tw">${list.length ? `<table><tr><th>사용 날짜</th><th>학생</th><th>사유</th><th>선생님 허가</th><th></th></tr>
+    ${list.map(p => `<tr><td>${fmtDate(p.date)}</td><td><b>${esc(label(p.sid))}</b></td><td>${esc(p.reason)}</td>
       <td><button class="apv ${p.approved === "Y" ? "on" : ""}" data-apv="${p.id}" title="선생님만 체크할 수 있습니다">${p.approved === "Y" ? "✔ 허가" : "🔒 미허가"}</button></td>
-      <td>${p.returned === "Y" ? `<span class="chip st-구매완료">✔ ${esc(p.in)}</span>` : `<button class="btn m s" data-ret="${p.id}">반납</button>`}</td><td><button class="x adm inline" data-del="${p.id}">🗑️</button></td></tr>`).join("")}</table>` : `<div class="empty">기록 없음</div>`}</div>`;
+      <td><button class="x adm inline" data-del="${p.id}">🗑️</button></td></tr>`).join("")}</table>` : `<div class="empty">${phoneWaitOnly ? "허가 대기 중인 기록이 없습니다" : "기록 없음"}</div>`}</div>`;
 };
 VIEWS.phones.bind = v => {
   $("#phAdd", v).onclick = () => {
     const f = $("#phForm", v), g = n => $(`[name=${n}]`, f).value.trim();
     if (!g("sid")) return toast("학생을 선택하세요");
     if (!g("reason")) return toast("사용 사유를 적으세요");
-    run(async () => { await DB.save("phones", { date: g("date") || today(), sid: g("sid"), out: g("out") || nowHM(), in: "", reason: g("reason"), approved: "", returned: "N" }); render(); }, "기록했습니다");
+    run(async () => { await DB.save("phones", { date: g("date") || today(), sid: g("sid"), reason: g("reason"), approved: "" }); render(); }, "기록했습니다");
   };
   $$("[data-apv]", v).forEach(b => b.onclick = async () => {
     const p = DB.data.phones.find(x => x.id === b.dataset.apv), want = p.approved === "Y" ? "" : "Y";
@@ -599,10 +597,8 @@ VIEWS.phones.bind = v => {
     }
     run(async () => { await DB.save("phones", { ...p, approved: want }, { pin }); render(); }, want ? "허가 체크했습니다" : "허가를 취소했습니다");
   });
-  $$("[data-ret]", v).forEach(b => b.onclick = () => { const p = DB.data.phones.find(x => x.id === b.dataset.ret);
-    run(async () => { await DB.save("phones", { ...p, in: nowHM(), returned: "Y" }); render(); }, "반납 처리했습니다"); });
   $$("[data-del]", v).forEach(b => b.onclick = () => { ask("이 기록을 삭제할까요?").then(ok => ok && run(async () => { await DB.del("phones", b.dataset.del); render(); }, "삭제했습니다")); });
-  $$("[data-po]", v).forEach(b => b.onclick = () => { phoneOpenOnly = b.dataset.po === "1"; render(); });
+  $$("[data-pw]", v).forEach(b => b.onclick = () => { phoneWaitOnly = b.dataset.pw === "1"; render(); });
   const pm = $("#pMonth", v); if (pm) pm.onchange = () => { phoneMonth = pm.value || today().slice(0, 7); render(); };
 };
 
@@ -704,7 +700,7 @@ VIEWS.rules = () => `
     <div class="card"><h3>📋 업무·생활</h3>
       <div class="rule"><div class="ic">⏰</div><div><b>배정된 업무 시간 엄수</b><p>못 오게 되면 <span class="hl">미리</span> 국장과 지도교사에게 알립니다.</p></div></div>
       <div class="rule"><div class="ic">📝</div><div><b>방과후 빠짐은 업무 기록에 남기기</b><p>업무로 방과후를 빠지면 업무 기록에 '방과후 빠짐'을 표시합니다.</p></div></div>
-      <div class="rule"><div class="ic">📱</div><div><b>핸드폰은 관리대장 기록 후 사용</b><p>업무 목적일 때만 사용하고, 끝나면 바로 반납 처리합니다.</p></div></div>
+      <div class="rule"><div class="ic">📱</div><div><b>핸드폰은 관리대장 기록 후 사용</b><p>업무로 핸드폰을 내지 않을 때는 사용 날짜와 사유를 기록하고 선생님 허가를 받습니다.</p></div></div>
       <div class="rule"><div class="ic">💳</div><div><b>예산은 승인 후 구매</b><p>사용 요청 → 지도교사 승인 → 구매. 승인 없이 산 물품은 처리하지 않습니다.</p></div></div>
       <div class="rule"><div class="ic">🤝</div><div><b>부원 간 존중</b><p>폭언·따돌림·업무 떠넘기기를 하지 않습니다.</p></div></div>
     </div>
@@ -714,7 +710,7 @@ VIEWS.rules = () => `
       <li><span class="hl">오후 8시 30분 이후 출입</span>, <span class="hl">방학 중 무단 출입</span></li>
       <li>무단 불참·무단 지각 등 배정 업무 이탈</li>
       <li>장비의 사적 사용·무단 반출, 고장·파손 미보고</li>
-      <li>관리대장 기록 없는 핸드폰 사용, 미반납</li>
+      <li>관리대장 기록이나 선생님 허가 없는 핸드폰 사용</li>
       <li>승인받지 않은 예산 사용</li>
       <li>방송부원이 아닌 사람의 출입 허용</li>
       <li>부원에 대한 폭언·괴롭힘</li>
@@ -783,7 +779,7 @@ VIEWS.search = () => {
     ["👥 부원", "members", DB.data.members.filter(m => has(m.sid, m.name, m.role)).map(m => `<b>${mark(m.sid + " " + m.name)}</b> <span class="muted">${esc(m.role)}${m.active === "N" ? " · 활동 종료" : ""}</span>`)],
     ["📺 영상송출", "videos", DB.data.videos.filter(x => has(x.title, x.period, x.note, x.date)).map(x => `<b>${mark(x.title || "영상송출")}</b> <span class="muted">${fmtDate(x.date)} ${esc(x.period)}${x.done === "Y" ? " · ✅ 송출 완료" : ""}</span>`)],
     ["📖 업무매뉴얼", "manuals", DB.data.manuals.filter(x => has(x.title, x.body, x.author, x.category)).map(x => `<b>${mark(x.title)}</b> <span class="muted">${esc(x.category)} · ${esc(x.author || "")}</span>`)],
-    ["📱 핸드폰", "phones", DB.data.phones.filter(p => has(label(p.sid), p.reason)).map(p => `<b>${mark(label(p.sid))}</b> <span class="muted">${fmtDate(p.date)} ${esc(p.out)} · ${mark(p.reason)}${p.returned === "Y" ? "" : " · 미반납"}</span>`)],
+    ["📱 핸드폰", "phones", DB.data.phones.filter(p => has(label(p.sid), p.reason)).map(p => `<b>${mark(label(p.sid))}</b> <span class="muted">${fmtDate(p.date)} · ${mark(p.reason)} · ${p.approved === "Y" ? "✔ 허가" : "허가 대기"}</span>`)],
     ["💰 예산요청", "budget", DB.data.requests.filter(r => has(r.name, r.purpose, label(r.sid))).map(r => `<b>${mark(r.name)}</b> <span class="muted">${won(num(r.price) * (num(r.qty) || 1))} · ${mark(label(r.sid))} · ${esc(r.status)}</span>`)]
   ].filter(x => x[2].length);
   return `<h2>🔍 '${esc(query)}' 검색 결과</h2>

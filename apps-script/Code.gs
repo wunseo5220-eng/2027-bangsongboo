@@ -18,7 +18,7 @@ const TABLES = {
   schedule:   { sheet: "일정",           cols: [["id","ID"],["month","월(0=상시)"],["date","날짜"],["title","업무"],["owner","담당"],["done","완료(Y)"],["note","메모"]] },
   attendance: { sheet: "출석",           cols: [["id","ID"],["date","날짜"],["sid","학번"],["status","출결"]] },
   tasks:      { sheet: "업무기록",       cols: [["id","ID"],["date","날짜"],["time","시간"],["title","업무명"],["place","장소"],["count","동원인원"],["skipCount","방과후빠짐 인원"],["missCount","수업빠짐 인원"],["rosterText","명단 (★방과후빠짐, [ ]수업빠짐)"],["note","메모"],["roster","명단데이터(수정금지)"]] },
-  phones:     { sheet: "핸드폰관리대장", cols: [["id","ID"],["date","날짜"],["sid","학번"],["name","이름"],["out","사용시작"],["in","반납시각"],["reason","사유"],["approved","선생님허가(Y)"],["returned","반납(Y/N)"]] },
+  phones:     { sheet: "핸드폰관리대장", cols: [["id","ID"],["date","날짜"],["sid","학번"],["name","이름"],["reason","사유"],["approved","선생님허가(Y)"]] },
   budget:     { sheet: "예산",           cols: [["id","ID"],["item","항목"],["amount","배정액"],["note","비고"]] },
   videos:     { sheet: "영상송출",       cols: [["id","ID"],["date","날짜"],["period","교시"],["title","구분·제목"],["link","영상링크"],["note","메모"],["done","송출완료(Y)"]] },
   manuals:    { sheet: "업무매뉴얼",     cols: [["id","ID"],["date","작성일"],["updated","수정일"],["category","분류"],["title","제목"],["body","설명"],["author","작성자"],["mediaText","자료 개수"],["media","자료데이터(수정금지)"]] },
@@ -33,6 +33,8 @@ function roleOf(key) {
 }
 function out(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
 
+// 열은 '제목'으로 찾습니다 → 열 순서가 바뀌거나 예전 열이 남아 있어도 안전
+const LAYOUTS = {};
 function sheetOf(col) {
   const t = TABLES[col], ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName(t.sheet);
@@ -44,18 +46,35 @@ function sheetOf(col) {
   }
   return sh;
 }
-function readAll(col) {
-  const t = TABLES[col], sh = sheetOf(col), n = sh.getLastRow() - 1;
-  if (n < 1) return [];
-  return sh.getRange(2, 1, n, t.cols.length).getDisplayValues().filter(r => r[0]).map(r => {
-    const o = {};
-    t.cols.forEach((c, i) => o[c[0]] = r[i]);
-    if (col === "tasks") { try { o.roster = JSON.parse(o.roster || "[]"); } catch (e) { o.roster = []; } }
-    if (col === "manuals") { try { o.media = JSON.parse(o.media || "[]"); } catch (e) { o.media = []; } }
-    return o;
+function layout(col, sh) {
+  if (LAYOUTS[col]) return LAYOUTS[col];
+  const t = TABLES[col], w = Math.max(sh.getLastColumn(), 1);
+  const head = sh.getRange(1, 1, 1, w).getDisplayValues()[0].map(x => String(x).trim());
+  const idx = {};
+  t.cols.forEach(([k, label]) => {
+    let i = head.indexOf(label);
+    if (i < 0) { // 새로 생긴 열은 오른쪽 끝에 추가
+      i = head.length; head.push(label);
+      sh.getRange(1, i + 1).setValue(label).setFontWeight("bold").setBackground("#FFF2C8");
+      sh.getRange(1, i + 1, 1000, 1).setNumberFormat("@");
+    }
+    idx[k] = i;
   });
+  return (LAYOUTS[col] = { idx: idx, width: head.length });
 }
-function toRow(col, rec) {
+function objOf(col, L, r) {
+  const o = {};
+  TABLES[col].cols.forEach(([k]) => o[k] = r[L.idx[k]] == null ? "" : r[L.idx[k]]);
+  if (col === "tasks") { try { o.roster = JSON.parse(o.roster || "[]"); } catch (e) { o.roster = []; } }
+  if (col === "manuals") { try { o.media = JSON.parse(o.media || "[]"); } catch (e) { o.media = []; } }
+  return o;
+}
+function readAll(col) {
+  const sh = sheetOf(col), L = layout(col, sh), n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  return sh.getRange(2, 1, n, L.width).getDisplayValues().filter(r => r[L.idx.id]).map(r => objOf(col, L, r));
+}
+function prepare(col, rec) {
   const r = Object.assign({}, rec);
   if (col === "tasks") {
     const ro = Array.isArray(r.roster) ? r.roster : [];
@@ -76,17 +95,24 @@ function toRow(col, rec) {
     if (col === "phones") r.name = m ? m.name : (r.name || "");
     if (col === "requests") r.requester = m ? m.name : (r.requester || "");
   }
-  return TABLES[col].cols.map(c => r[c[0]] == null ? "" : String(r[c[0]]));
+  return r;
+}
+function writeRow(col, sh, ri, rec) {
+  const L = layout(col, sh), r = prepare(col, rec);
+  const row = ri > 0 ? sh.getRange(ri, 1, 1, L.width).getDisplayValues()[0] : new Array(L.width).fill("");
+  TABLES[col].cols.forEach(([k]) => row[L.idx[k]] = r[k] == null ? "" : String(r[k]));
+  if (ri > 0) sh.getRange(ri, 1, 1, L.width).setValues([row]);
+  else sh.getRange(sh.getLastRow() + 1, 1, 1, L.width).setNumberFormat("@").setValues([row]);
 }
 function rowObj(col, sh, ri) {
-  const t = TABLES[col], r = sh.getRange(ri, 1, 1, t.cols.length).getDisplayValues()[0], o = {};
-  t.cols.forEach((c, i) => o[c[0]] = r[i]);
-  return o;
+  const L = layout(col, sh);
+  return objOf(col, L, sh.getRange(ri, 1, 1, L.width).getDisplayValues()[0]);
 }
-function rowIndexById(sh, id) {
+function rowIndexById(sh, id, col) {
   const n = sh.getLastRow() - 1;
   if (n < 1) return -1;
-  const ids = sh.getRange(2, 1, n, 1).getDisplayValues();
+  const c = col ? layout(col, sh).idx.id + 1 : 1;
+  const ids = sh.getRange(2, c, n, 1).getDisplayValues();
   for (let i = 0; i < ids.length; i++) if (ids[i][0] === String(id)) return i + 2;
   return -1;
 }
@@ -114,7 +140,7 @@ function doPost(e) {
     const sh = sheetOf(col);
     if (body.action === "delete") {
       if (role !== "admin") return out({ ok: false, error: "삭제는 지도교사만 할 수 있습니다" });
-      const ri = rowIndexById(sh, body.id);
+      const ri = rowIndexById(sh, body.id, col);
       if (ri > 0) sh.deleteRow(ri);
       return out({ ok: true });
     }
@@ -130,7 +156,7 @@ function doPost(e) {
       recs.forEach(rec0 => {
         let rec = Object.assign({}, rec0);
         if (!rec.id) return;
-        const ri = rowIndexById(sh, rec.id);
+        const ri = rowIndexById(sh, rec.id, col);
         if (col === "videos" && role !== "admin") {
           if (ri < 0) return;           // 부원은 영상을 새로 올릴 수 없음
           const cur = rowObj(col, sh, ri);   // 부원은 '송출완료'만 바꿀 수 있음
@@ -145,12 +171,7 @@ function doPost(e) {
           if (ri > 0) return;          // 부원은 이미 올린 요청을 고칠 수 없음
           rec.status = "대기";          // 부원이 올린 요청은 항상 '대기'
         }
-        const row = toRow(col, rec);
-        if (ri > 0) sh.getRange(ri, 1, 1, row.length).setValues([row]);
-        else {
-          const r = sh.getLastRow() + 1;
-          sh.getRange(r, 1, 1, row.length).setNumberFormat("@").setValues([row]);
-        }
+        writeRow(col, sh, ri, rec);
       });
       return out({ ok: true });
     }
