@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 방송부 업무실</title>
+<meta name="claude:search" content="학교 방송부 업무 관리 사이트. 연간 업무 체크리스트, 부원 출석 체크, 업무별 동원 인원과 방과후 빠짐 기록, 핸드폰 사용 관리대장, 예산 현황 공지와 예산 사용 요청 대장, 방송부 수칙과 내부 징계 안내를 담았습니다. 크림색 바탕에 귀여운 마이크 캐릭터가 있는 둥근 카드형 디자인입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#home">
+      <span id="logo"></span>
+      <span class="brand-t"><b id="siteTitle">2027 방송부 업무실</b><small><i class="lamp"></i>ON AIR</small></span>
+    </a>
+    <form class="search" id="searchForm" role="search"><input id="q" type="search" placeholder="🔍 업무·부원·물품 검색" autocomplete="off" aria-label="검색"></form>
+    <button class="key-btn" id="keyBtn" type="button">🔑 <span id="keyLabel">키 입력</span></button>
+  </div>
+  <nav class="nav" id="nav">
+    <a href="#home" data-v="home">🏠 홈</a>
+    <a href="#schedule" data-v="schedule">📅 일정</a>
+    <a href="#videos" data-v="videos">📺 영상송출</a>
+    <a href="#attend" data-v="attend">✅ 출석</a>
+    <a href="#tasks" data-v="tasks">🎬 업무기록</a>
+    <a href="#phones" data-v="phones">📱 핸드폰</a>
+    <a href="#budget" data-v="budget">💰 예산</a>
+    <a href="#rules" data-v="rules">📌 수칙</a>
+    <a href="#members" data-v="members">👥 부원</a>
+  </nav>
+</header>
+<div id="banner"></div>
+<main class="wrap" id="view"></main>
+<footer class="foot" id="foot"></footer>
+<div class="toast" id="toast"></div>
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<script src="config.js"></script>
+<script src="mascot.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
