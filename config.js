@@ -2,7 +2,7 @@
 // 구글 시트(Apps Script 웹 앱)를 배포한 뒤, 그 주소를 아래 따옴표 안에 넣으면
 // 모든 기록이 구글 시트에 저장되고 부원 모두가 같은 기록을 보게 됩니다.
 // 비워 두면 '체험 모드'로 동작합니다(지금 쓰는 브라우저에만 저장).
-const API_URL = "";
+const API_URL = "https://script.google.com/macros/s/AKfycbyWViA1t8MIDY1ZYh0KMRN0fV8LRlGlwYpJIZvsp2Vys7ThTHzgk09TBRAtdzQhho7ctQ/exec";
 
 const SITE = {
   title: "2027 방송부 업무실",
