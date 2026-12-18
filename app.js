@@ -513,7 +513,9 @@ VIEWS.tasks.bind = v => {
   $$("[data-del]", v).forEach(b => b.onclick = () => { ask("이 업무 기록을 삭제할까요?").then(ok => ok && run(async () => { await DB.del("tasks", b.dataset.del); render(); }, "삭제했습니다")); });
 };
 // 교시 (시작~끝)
-const PERIODS = ["1교시", "2교시", "3교시", "4교시", "점심시간", "5교시", "6교시", "7교시", "8교시", "방과후", "저녁시간", "야간"];
+// 우리 학교 일과: 1~4교시 → 점심시간 → 5~7교시 → 8교시(방과후) → 저녁시간 → 9·10교시(방과후)
+const PERIODS = ["1교시", "2교시", "3교시", "4교시", "점심시간", "5교시", "6교시", "7교시", "8교시", "저녁시간", "9교시", "10교시"];
+const AFTER = ["8교시", "9교시", "10교시"];
 const periodText = (a, b) => !a ? "" : !b || a === b ? a : /교시$/.test(a) && /교시$/.test(b) ? `${a.replace("교시", "")}~${b}` : `${a}~${b}`;
 function parsePeriod(t) {
   const [x, y] = String(t || "").split("~").map(v => v.trim());
@@ -536,7 +538,7 @@ function taskForm(t) {
         ${o.miss ? `<div class="miss-f"><input data-m="cls" placeholder="반 (예: 2-3)" value="${esc(o.miss.cls)}"><input data-m="period" placeholder="교시 (예: 5~6교시)" value="${esc(o.miss.period)}"><input data-m="subject" placeholder="과목" value="${esc(o.miss.subject)}"><input data-m="teacher" placeholder="선생님" value="${esc(o.miss.teacher)}"></div>` : ""}` : ""}
       </div>`; }).join("") || `<div class="empty">부원이 없습니다</div>`; };
   openDialog(`<h3>${t ? "업무 기록 수정" : "업무 기록"}</h3>
-    <div class="form"><label class="f">날짜<input type="date" name="date" required value="${t?.date || today()}"></label><label class="f">교시<span class="row" style="gap:4px;flex-wrap:nowrap">${(() => { const [a, b] = parsePeriod(t?.time), opts = v => `<option value="">선택</option>` + [...new Set([...PERIODS, ...(v && !PERIODS.includes(v) ? [v] : [])])].map(p => `<option ${p === v ? "selected" : ""}>${esc(p)}</option>`).join("");
+    <div class="form"><label class="f">날짜<input type="date" name="date" required value="${t?.date || today()}"></label><label class="f">교시<span class="row" style="gap:4px;flex-wrap:nowrap">${(() => { const [a, b] = parsePeriod(t?.time), opts = v => `<option value="">선택</option>` + [...new Set([...PERIODS, ...(v && !PERIODS.includes(v) ? [v] : [])])].map(p => `<option value="${esc(p)}" ${p === v ? "selected" : ""}>${esc(p)}${AFTER.includes(p) ? " (방과후)" : ""}</option>`).join("");
       return `<select name="pFrom">${opts(a)}</select><span>~</span><select name="pTo">${opts(b)}</select>`; })()}</span></label></div>
     <label class="f">업무명<input name="title" list="titleList" required value="${esc(t?.title)}" placeholder="일정에서 고르거나 직접 입력"></label>
     <datalist id="titleList">${titles.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
