@@ -125,9 +125,11 @@ function kindOf(t) {
 const SCHOOL_MONTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2];
 
 // ───────── 대화상자 ─────────
-function openDialog(html, onSubmit) {
+function openDialog(html, onSubmit, okLabel) {
   const dlg = $("#dlg"), f = $("#dlgForm");
-  f.innerHTML = html + `<div class="row" style="justify-content:flex-end;margin-top:4px"><button class="btn g" value="cancel" formnovalidate>닫기</button><button class="btn c" value="ok">저장</button></div>`;
+  // 닫기는 type="button" → 입력칸에서 Enter를 누르면 항상 저장/확인이 눌림
+  f.innerHTML = html + `<div class="row" style="justify-content:flex-end;margin-top:4px"><button type="button" class="btn g" data-close>닫기</button><button class="btn c" value="ok">${okLabel || "저장"}</button></div>`;
+  f.querySelector("[data-close]").onclick = () => dlg.close();
   f.onsubmit = async e => {
     if (e.submitter && e.submitter.value === "cancel") return;
     e.preventDefault();
@@ -143,10 +145,11 @@ function askPin(msg) {
     const dlg = $("#dlg"), f = $("#dlgForm");
     f.innerHTML = `<h3>🔒 선생님 확인</h3><p style="margin:0" class="muted">${esc(msg)}</p>
       <input type="password" name="pin" inputmode="numeric" autocomplete="off" placeholder="비밀번호">
-      <div class="row" style="justify-content:flex-end"><button class="btn g" value="no" formnovalidate>취소</button><button class="btn c" value="yes">확인</button></div>`;
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn g" data-no>취소</button><button class="btn c" value="yes">확인</button></div>`;
     let done = false;
     f.onsubmit = e => { e.preventDefault(); done = true; dlg.close(); res(e.submitter && e.submitter.value === "yes" ? f.pin.value.trim() : null); };
     dlg.onclose = () => { if (!done) res(null); };
+    f.querySelector("[data-no]").onclick = () => dlg.close();
     dlg.showModal(); f.pin.focus();
   });
 }
@@ -156,9 +159,10 @@ async function sha(t) { const b = await crypto.subtle.digest("SHA-256", new Text
 function ask(msg) {
   return new Promise(res => {
     const dlg = $("#dlg"), f = $("#dlgForm");
-    f.innerHTML = `<h3>확인</h3><p style="margin:0">${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn g" value="no">취소</button><button class="btn c" value="yes">삭제</button></div>`;
+    f.innerHTML = `<h3>확인</h3><p style="margin:0">${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button type="button" class="btn g" data-no>취소</button><button class="btn c" value="yes">삭제</button></div>`;
     f.onsubmit = e => { e.preventDefault(); dlg.close(); res(e.submitter && e.submitter.value === "yes"); };
     dlg.onclose = () => res(false);
+    f.querySelector("[data-no]").onclick = () => dlg.close();
     dlg.showModal();
   });
 }
@@ -686,7 +690,7 @@ function askKey() {
       try { await DB.load(); await maybeSeed(); toast(DB.role === "admin" ? "지도교사로 접속했습니다" : "부원으로 접속했습니다"); }
       catch (e) { DB.key = ""; store.del("bc-key"); toast(e.message === "bad key" ? "키가 맞지 않습니다 (시트 코드의 키와 다름)" : e.message); updateTop(); render(); return false; }
       updateTop(); render();
-    });
+    }, "확인");
   const lo = $("#logout"); if (lo) lo.onclick = () => { DB.key = ""; DB.role = null; store.del("bc-key"); $("#dlg").close(); updateTop(); render(); toast("키를 지웠습니다"); };
 }
 // 구글 시트를 처음 연결했을 때 연간 업무 기본값 채우기
