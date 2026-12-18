@@ -248,3 +248,5 @@ body.admin .adm.inline{display:inline-flex}
 .m-item{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:10px;padding:4px 8px;font-size:13px}
 .m-item .mimg,.m-item .mph{width:44px;height:44px;min-height:0;object-fit:cover;border-radius:8px;font-size:18px;flex:none}
 .m-item span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.after-f{grid-template-columns:1fr 1fr}
+.after-f input{border-color:var(--butter)}

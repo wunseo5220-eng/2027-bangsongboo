@@ -102,6 +102,7 @@ const gradeOf = m => { const g = String(m?.grade || "").replace(/\D/g, "") || St
 const clsOf = sid => { const d = String(sid).replace(/\D/g, ""); return d.length >= 4 ? `${d[0]}-${+d.slice(1, d.length - 2)}` : ""; };
 const GRADES = ["1", "2", "3"];
 const gradeTabs = (cur, attr) => `<div class="tabs2">${["", ...GRADES].map(g => `<button ${attr}="${g}" class="${cur === g ? "on" : ""}">${g ? g + "학년 " + members().filter(m => gradeOf(m) === g).length : "전체"}</button>`).join("")}</div>`;
+const afterText = x => x?.after ? [x.after.name, x.after.teacher && x.after.teacher + " 선생님"].filter(Boolean).join(" ") : "";
 const missText = x => x?.miss ? [x.miss.cls && x.miss.cls + "반", x.miss.period, x.miss.subject, x.miss.teacher && x.miss.teacher + " 선생님"].filter(Boolean).join(" ") : "";
 const memberBySid = sid => DB.data.members.find(m => String(m.sid) === String(sid));
 const label = sid => { const m = memberBySid(sid); return m ? `${m.sid} ${m.name}` : String(sid); };
@@ -501,7 +502,7 @@ VIEWS.tasks = () => {
       <span class="cnt">${r.length}명</span>${r.filter(x => x.skip).length ? `<span class="chip st-대기">방과후 빠짐 ${r.filter(x => x.skip).length}</span>` : ""}${r.filter(x => x.miss).length ? `<span class="chip k-촬영">수업 빠짐 ${r.filter(x => x.miss).length}</span>` : ""}
       <button class="x" data-edit="${t.id}">✏️ 수정</button><button class="x adm inline" data-del="${t.id}">🗑️</button></div>
       ${t.place || t.note ? `<div class="muted" style="margin-top:4px">${t.place ? "📍 " + esc(t.place) : ""} ${t.note ? "· " + esc(t.note) : ""}</div>` : ""}
-      <div class="roster">${r.map(x => `<span class="chip ${x.skip || x.miss ? "skip" : ""}">${esc(x.sid)} ${esc(x.name)}${x.skip ? " · 방과후 빠짐" : ""}${x.miss ? " · 📚 수업 빠짐 " + esc(missText(x)) : ""}</span>`).join("")}</div></div>`; }).join("") || `<div class="empty">${taskMonth.replace("-", "년 ")}월 기록이 없습니다</div>`}`;
+      <div class="roster">${r.map(x => `<span class="chip ${x.skip || x.miss ? "skip" : ""}">${esc(x.sid)} ${esc(x.name)}${x.skip ? " · 🏫 방과후 빠짐" + (afterText(x) ? " " + esc(afterText(x)) : "") : ""}${x.miss ? " · 📚 수업 빠짐 " + esc(missText(x)) : ""}</span>`).join("")}</div></div>`; }).join("") || `<div class="empty">${taskMonth.replace("-", "년 ")}월 기록이 없습니다</div>`}`;
 };
 VIEWS.tasks.bind = v => {
   $$("[data-tab]", v).forEach(b => b.onclick = () => { taskTab = b.dataset.tab; render(); });
@@ -512,8 +513,8 @@ VIEWS.tasks.bind = v => {
   $$("[data-del]", v).forEach(b => b.onclick = () => { ask("이 업무 기록을 삭제할까요?").then(ok => ok && run(async () => { await DB.del("tasks", b.dataset.del); render(); }, "삭제했습니다")); });
 };
 function taskForm(t) {
-  // 선택 상태: sid → {skip, miss:{cls,period,subject,teacher}|null}
-  const st = Object.fromEntries((t?.roster || []).map(r => [String(r.sid), { skip: !!r.skip, miss: r.miss || null }]));
+  // 선택 상태: sid → {skip:{name,teacher}|null, miss:{cls,period,subject,teacher}|null}
+  const st = Object.fromEntries((t?.roster || []).map(r => [String(r.sid), { skip: r.skip ? { name: r.after?.name || "", teacher: r.after?.teacher || "" } : null, miss: r.miss || null }]));
   const titles = [...new Set(DB.data.schedule.map(s => s.title))];
   let grade = "";
   const pickHTML = () => { const list = members().filter(m => !grade || gradeOf(m) === grade);
@@ -522,6 +523,7 @@ function taskForm(t) {
       <div class="pk ${o ? "on" : ""}" data-k="${esc(k)}">
         <label class="pk-top"><input type="checkbox" data-pick ${o ? "checked" : ""}><span class="nm">${esc(m.sid)} ${esc(m.name)}</span></label>
         ${o ? `<div class="pk-opts"><button type="button" class="skip ${o.skip ? "on" : ""}" data-t="skip">방과후 빠짐</button><button type="button" class="skip miss ${o.miss ? "on" : ""}" data-t="miss">수업 빠짐</button></div>
+        ${o.skip ? `<div class="miss-f after-f"><input data-a="name" placeholder="방과후 반 이름 (예: 로봇반)" value="${esc(o.skip.name)}"><input data-a="teacher" placeholder="담당 선생님" value="${esc(o.skip.teacher)}"></div>` : ""}
         ${o.miss ? `<div class="miss-f"><input data-m="cls" placeholder="반 (예: 2-3)" value="${esc(o.miss.cls)}"><input data-m="period" placeholder="교시 (예: 5~6교시)" value="${esc(o.miss.period)}"><input data-m="subject" placeholder="과목" value="${esc(o.miss.subject)}"><input data-m="teacher" placeholder="선생님" value="${esc(o.miss.teacher)}"></div>` : ""}` : ""}
       </div>`; }).join("") || `<div class="empty">부원이 없습니다</div>`; };
   openDialog(`<h3>${t ? "업무 기록 수정" : "업무 기록"}</h3>
@@ -530,13 +532,15 @@ function taskForm(t) {
     <datalist id="titleList">${titles.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
     <label class="f">장소<input name="place" value="${esc(t?.place)}"></label>
     <div><div class="muted" style="font-weight:700">동원 인원 · <span id="pkCnt"></span></div>
-    <div class="muted" style="font-size:12px;margin-bottom:6px">이름을 체크한 뒤, 빠지는 게 있으면 '방과후 빠짐'·'수업 빠짐'을 누르세요. 수업 빠짐은 반·교시·과목·선생님을 적습니다.</div>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">이름을 체크한 뒤, 빠지는 게 있으면 '방과후 빠짐'·'수업 빠짐'을 누르세요. 방과후 빠짐은 방과후 반 이름·담당 선생님, 수업 빠짐은 반·교시·과목·선생님을 적습니다.</div>
     <div id="gTabs"></div><div class="pick" id="pick"></div></div>
     <label class="f">메모<input name="note" value="${esc(t?.note)}"></label>`,
     async () => {
       const roster = members(true).filter(m => st[String(m.sid)]).map(m => { const o = st[String(m.sid)];
-        return { sid: m.sid, name: m.name, skip: o.skip, miss: o.miss ? { cls: o.miss.cls.trim(), period: o.miss.period.trim(), subject: o.miss.subject.trim(), teacher: o.miss.teacher.trim() } : null }; });
+        return { sid: m.sid, name: m.name, skip: !!o.skip, after: o.skip ? { name: o.skip.name.trim(), teacher: o.skip.teacher.trim() } : null, miss: o.miss ? { cls: o.miss.cls.trim(), period: o.miss.period.trim(), subject: o.miss.subject.trim(), teacher: o.miss.teacher.trim() } : null }; });
       if (!roster.length) { toast("동원 인원을 1명 이상 고르세요"); return false; }
+      const badA = roster.find(r => r.after && !r.after.name && !r.after.teacher);
+      if (badA) { toast(`${badA.name}: 방과후 반 이름이나 담당 선생님을 적으세요`); return false; }
       const bad = roster.find(r => r.miss && !r.miss.subject && !r.miss.teacher);
       if (bad) { toast(`${bad.name}: 수업 빠짐의 과목이나 선생님을 적으세요`); return false; }
       const fd = Object.fromEntries(["date", "time", "title", "place", "note"].map(n => [n, $(`#dlgForm [name=${n}]`).value.trim()]));
@@ -551,12 +555,15 @@ function taskForm(t) {
     $("#pkCnt", f).textContent = `${v.length}명 선택 · 방과후 빠짐 ${v.filter(o => o.skip).length}명 · 수업 빠짐 ${v.filter(o => o.miss).length}명`;
   };
   box.addEventListener("change", e => { const c = e.target.closest("[data-pick]"); if (!c) return; const k = c.closest(".pk").dataset.k;
-    if (c.checked) st[k] = { skip: false, miss: null }; else delete st[k]; draw(); });
+    if (c.checked) st[k] = { skip: null, miss: null }; else delete st[k]; draw(); });
   box.addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; e.preventDefault(); const k = b.closest(".pk").dataset.k, o = st[k];
-    if (b.dataset.t === "skip") o.skip = !o.skip;
+    if (b.dataset.t === "skip") o.skip = o.skip ? null : { name: "", teacher: "" };
     else o.miss = o.miss ? null : { cls: clsOf(k), period: "", subject: "", teacher: "" };
-    draw(); if (o.miss && b.dataset.t === "miss") box.querySelector(`.pk[data-k="${CSS.escape(k)}"] [data-m=period]`)?.focus(); });
-  box.addEventListener("input", e => { const i = e.target.closest("[data-m]"); if (!i) return; st[i.closest(".pk").dataset.k].miss[i.dataset.m] = i.value; });
+    draw(); const pk = box.querySelector(`.pk[data-k="${CSS.escape(k)}"]`);
+    if (o.miss && b.dataset.t === "miss") pk?.querySelector("[data-m=period]")?.focus();
+    if (o.skip && b.dataset.t === "skip") pk?.querySelector("[data-a=name]")?.focus(); });
+  box.addEventListener("input", e => { const i = e.target.closest("[data-m],[data-a]"); if (!i) return; const o = st[i.closest(".pk").dataset.k];
+    if (i.dataset.m) o.miss[i.dataset.m] = i.value; else o.skip[i.dataset.a] = i.value; });
   draw();
 }
 
@@ -775,7 +782,7 @@ VIEWS.search = () => {
   const mark = t => esc(t).replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), m => `<mark>${m}</mark>`);
   const g = [
     ["📅 일정", "schedule", DB.data.schedule.filter(s => has(s.title, s.date, s.owner, s.note)).map(s => `<b>${mark(s.title)}</b> <span class="muted">${+s.month ? s.month + "월" : "상시"}${s.owner ? " · 담당 " + mark(s.owner) : ""}${s.done === "Y" ? " · ✅ 완료" : ""}</span>`)],
-    ["🎬 업무기록", "tasks", DB.data.tasks.filter(t => has(t.title, t.place, t.note, ...(t.roster || []).map(r => r.sid + " " + r.name + " " + missText(r)))).map(t => `<b>${mark(t.title)}</b> <span class="muted">${fmtDate(t.date)} · ${(t.roster || []).length}명</span><div class="muted">${(t.roster || []).map(r => mark(r.sid + " " + r.name) + (r.skip ? "★" : "")).join(", ")}</div>`)],
+    ["🎬 업무기록", "tasks", DB.data.tasks.filter(t => has(t.title, t.place, t.note, ...(t.roster || []).map(r => r.sid + " " + r.name + " " + missText(r) + " " + afterText(r)))).map(t => `<b>${mark(t.title)}</b> <span class="muted">${fmtDate(t.date)} · ${(t.roster || []).length}명</span><div class="muted">${(t.roster || []).map(r => mark(r.sid + " " + r.name) + (r.skip ? "★" : "")).join(", ")}</div>`)],
     ["👥 부원", "members", DB.data.members.filter(m => has(m.sid, m.name, m.role)).map(m => `<b>${mark(m.sid + " " + m.name)}</b> <span class="muted">${esc(m.role)}${m.active === "N" ? " · 활동 종료" : ""}</span>`)],
     ["📺 영상송출", "videos", DB.data.videos.filter(x => has(x.title, x.period, x.note, x.date)).map(x => `<b>${mark(x.title || "영상송출")}</b> <span class="muted">${fmtDate(x.date)} ${esc(x.period)}${x.done === "Y" ? " · ✅ 송출 완료" : ""}</span>`)],
     ["📖 업무매뉴얼", "manuals", DB.data.manuals.filter(x => has(x.title, x.body, x.author, x.category)).map(x => `<b>${mark(x.title)}</b> <span class="muted">${esc(x.category)} · ${esc(x.author || "")}</span>`)],

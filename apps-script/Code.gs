@@ -81,7 +81,7 @@ function prepare(col, rec) {
     r.count = ro.length;
     r.skipCount = ro.filter(x => x.skip).length;
     r.missCount = ro.filter(x => x.miss).length;
-    r.rosterText = ro.map(x => x.sid + " " + x.name + (x.skip ? "★" : "") +
+    r.rosterText = ro.map(x => x.sid + " " + x.name + (x.skip ? "★" + (x.after && (x.after.name || x.after.teacher) ? "(방과후: " + [x.after.name, x.after.teacher && x.after.teacher + " 선생님"].filter(Boolean).join(" ") + ")" : "") : "") +
       (x.miss ? " [" + [x.miss.cls && x.miss.cls + "반", x.miss.period, x.miss.subject, x.miss.teacher && x.miss.teacher + " 선생님"].filter(Boolean).join(" ") + "]" : "")).join(", ");
     r.roster = JSON.stringify(ro);
   }
