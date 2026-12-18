@@ -7,7 +7,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbwqocg_yuTtGge5J0YKSusO
 const SITE = {
   title: "2027 방송부 업무실",
   year: 2027,
-  roles: ["부장", "차장", "아나운서", "PD", "엔지니어", "촬영·편집", "부원"],
+  roles: ["국장", "부국장", "엔지니어", "아나운서", "미디어편집"],
   budgetStatuses: ["대기", "승인", "구매완료", "반려"],
   attendStatuses: ["출석", "지각", "결석", "공결"]
 };

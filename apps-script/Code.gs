@@ -21,6 +21,7 @@ const TABLES = {
   phones:     { sheet: "핸드폰관리대장", cols: [["id","ID"],["date","날짜"],["sid","학번"],["name","이름"],["out","사용시작"],["in","반납시각"],["reason","사유"],["approved","선생님허가(Y)"],["returned","반납(Y/N)"]] },
   budget:     { sheet: "예산",           cols: [["id","ID"],["item","항목"],["amount","배정액"],["note","비고"]] },
   videos:     { sheet: "영상송출",       cols: [["id","ID"],["date","날짜"],["period","교시"],["title","구분·제목"],["link","영상링크"],["note","메모"],["done","송출완료(Y)"]] },
+  manuals:    { sheet: "업무매뉴얼",     cols: [["id","ID"],["date","작성일"],["updated","수정일"],["category","분류"],["title","제목"],["body","설명"],["author","작성자"],["mediaText","자료 개수"],["media","자료데이터(수정금지)"]] },
   requests:   { sheet: "예산사용요청",   cols: [["id","ID"],["date","날짜"],["sid","신청자학번"],["requester","신청자"],["name","품목"],["price","가격"],["qty","수량"],["purpose","용도"],["link","링크"],["budgetId","예산항목ID"],["status","상태"],["memo","메모"]] }
 };
 const ADMIN_ONLY = ["members", "schedule", "budget"];
@@ -50,6 +51,7 @@ function readAll(col) {
     const o = {};
     t.cols.forEach((c, i) => o[c[0]] = r[i]);
     if (col === "tasks") { try { o.roster = JSON.parse(o.roster || "[]"); } catch (e) { o.roster = []; } }
+    if (col === "manuals") { try { o.media = JSON.parse(o.media || "[]"); } catch (e) { o.media = []; } }
     return o;
   });
 }
@@ -63,6 +65,11 @@ function toRow(col, rec) {
     r.rosterText = ro.map(x => x.sid + " " + x.name + (x.skip ? "★" : "") +
       (x.miss ? " [" + [x.miss.cls && x.miss.cls + "반", x.miss.period, x.miss.subject, x.miss.teacher && x.miss.teacher + " 선생님"].filter(Boolean).join(" ") + "]" : "")).join(", ");
     r.roster = JSON.stringify(ro);
+  }
+  if (col === "manuals") {
+    const md = Array.isArray(r.media) ? r.media.filter(x => x && /^(image|video|link)$/.test(x.type)).map(x => ({ type: x.type, fileId: String(x.fileId || ""), url: String(x.url || ""), name: String(x.name || "").slice(0, 120) })) : [];
+    r.mediaText = md.length ? md.length + "개" : "";
+    r.media = JSON.stringify(md);
   }
   if (col === "phones" || col === "requests") {
     const m = readAll("members").find(x => String(x.sid) === String(r.sid));
@@ -97,6 +104,7 @@ function doPost(e) {
   try { body = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: "잘못된 요청" }); }
   const role = roleOf(body.key);
   if (!role) return out({ ok: false, error: "bad key" });
+  if (body.action === "upload") return out(upload(body));
   const col = body.col;
   if (!TABLES[col]) return out({ ok: false, error: "알 수 없는 기록" });
 
@@ -150,4 +158,27 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// 업무매뉴얼 사진·영상 → 구글 드라이브 '방송부 업무매뉴얼 자료' 폴더에 저장
+const UPLOAD_TYPES = /^(image\/(jpeg|png|gif|webp)|video\/(mp4|webm|quicktime|x-m4v))$/;
+function uploadFolder() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty("UPLOAD_FOLDER");
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder("방송부 업무매뉴얼 자료");
+  props.setProperty("UPLOAD_FOLDER", f.getId());
+  return f;
+}
+function upload(body) {
+  const mime = String(body.mime || "");
+  if (!UPLOAD_TYPES.test(mime)) return { ok: false, error: "사진이나 영상 파일만 올릴 수 있습니다" };
+  let bytes;
+  try { bytes = Utilities.base64Decode(String(body.data || "")); } catch (e) { return { ok: false, error: "파일을 읽을 수 없습니다" }; }
+  if (!bytes.length || bytes.length > 30 * 1024 * 1024) return { ok: false, error: "파일이 너무 큽니다 (30MB 이하)" };
+  const name = String(body.name || "자료").replace(/[\\/:*?"<>|]/g, "_").slice(0, 100);
+  const file = uploadFolder().createFile(Utilities.newBlob(bytes, mime, name));
+  let shared = true;
+  try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { shared = false; }
+  return { ok: true, id: file.getId(), shared: shared };
 }

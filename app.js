@@ -18,7 +18,7 @@ const store = {
 };
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200); }
 
-const COLS = ["members", "schedule", "attendance", "tasks", "phones", "budget", "requests", "videos"];
+const COLS = ["members", "schedule", "attendance", "tasks", "phones", "budget", "requests", "videos", "manuals"];
 const REMOTE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(typeof API_URL === "string" ? API_URL.trim() : "");
 
 // ───────── 데이터 저장소 ─────────
@@ -66,6 +66,15 @@ const DB = {
     }
   },
 
+  // 응답을 꼭 읽어야 하는 요청 (파일 업로드)
+  async call(body) {
+    body.key = this.key;
+    let j;
+    try { const r = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }); j = JSON.parse(await r.text()); }
+    catch (e) { throw new Error("업로드 실패: 인터넷 연결을 확인하고 다시 시도하세요"); }
+    if (!j.ok) throw new Error(j.error || "업로드 실패");
+    return j;
+  },
   async save(col, rec, extra) {
     if (!rec.id) rec.id = uid();
     const list = this.data[col], i = list.findIndex(x => x.id === rec.id);
@@ -99,7 +108,7 @@ const label = sid => { const m = memberBySid(sid); return m ? `${m.sid} ${m.name
 
 // 체험 모드 예시 데이터
 function seed() {
-  const names = [["10101", "예시부원1", "아나운서"], ["10202", "예시부원2", "PD"], ["10303", "예시부원3", "엔지니어"], ["20101", "예시부원4", "부장"], ["20402", "예시부원5", "촬영·편집"], ["30105", "예시부원6", "엔지니어"]];
+  const names = [["10101", "예시부원1", "아나운서"], ["10202", "예시부원2", "미디어편집"], ["10303", "예시부원3", "엔지니어"], ["20101", "예시부원4", "부국장"], ["20402", "예시부원5", "미디어편집"], ["30105", "예시부원6", "국장"]];
   const d = Object.fromEntries(COLS.map(c => [c, []]));
   d.members = names.map(([sid, name, role]) => ({ id: uid(), sid, grade: sid[0], name, role, active: "Y", memo: "" }));
   d.schedule = DEFAULT_SCHEDULE.map(([month, title]) => ({ id: uid(), month: String(month), date: "", title, note: "" }));
@@ -108,6 +117,7 @@ function seed() {
     { id: "b2", item: "촬영 장비", amount: "800000", note: "" },
     { id: "b3", item: "행사 운영", amount: "300000", note: "" }
   ];
+  d.manuals = [{ id: uid(), date: today(), updated: today(), category: "장비", title: "무선마이크 배터리 교체 (예시)", body: "1. 마이크 아랫부분을 돌려 엽니다.\n2. AA 건전지 2개를 +/- 방향에 맞춰 넣습니다.\n3. 전원을 켜고 초록불이 들어오는지 확인합니다.\n\n※ 다 쓴 건전지는 방송실 폐건전지함에 넣으세요.", author: "30105 예시부원6", media: [] }];
   d.videos = [{ id: uid(), date: today(), period: "7교시", title: "창체 영상 (예시)", link: "https://www.youtube.com/", note: "소리 크기 확인 후 송출", done: "" }];
   d.requests = [{ id: uid(), date: today(), sid: "20101", name: "AA 건전지 24입", price: "15000", qty: "1", purpose: "무선마이크 배터리 교체", link: "", budgetId: "b1", status: "대기", memo: "" }];
   return d;
@@ -117,6 +127,7 @@ function seed() {
 function kindOf(t) {
   t = String(t);
   if (/촬영|영상/.test(t)) return ["촬영", "var(--coral)"];
+  if (/^장비$|편집/.test(t)) return ["사진", "var(--butter)"];
   if (/진행|보조|면접/.test(t)) return ["진행", "var(--mint)"];
   if (/방송|송출|타종|셋팅|세팅/.test(t)) return ["방송", "var(--lav)"];
   if (/사진|신문|취재/.test(t)) return ["사진", "var(--butter)"];
@@ -343,6 +354,129 @@ VIEWS.videos.bind = v => {
   $$("[data-vedit]", v).forEach(b => b.onclick = () => form(DB.data.videos.find(x => x.id === b.dataset.vedit)));
 };
 
+// ───── 업무매뉴얼
+const MAN_CATS = ["장비", "방송·송출", "촬영", "편집", "행사", "기타"];
+let manCat = "", manOpen = "", manQ = "";
+const ytId = u => (String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/) || [])[1];
+const driveId = u => (String(u).match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/) || [])[1];
+const okId = id => /^[\w-]{10,}$/.test(String(id || ""));
+function mediaHTML(m, small) {
+  if (m.type === "image") {
+    const src = m.src && /^data:image\//.test(m.src) ? m.src : okId(m.fileId) ? `https://drive.google.com/thumbnail?id=${m.fileId}&sz=w${small ? 600 : 1600}` : "";
+    const full = okId(m.fileId) ? `https://drive.google.com/file/d/${m.fileId}/view` : "";
+    return src ? (full && !small ? `<a href="${full}" target="_blank" rel="noopener noreferrer"><img class="mimg" src="${esc(src)}" alt="${esc(m.name || "사진")}" loading="lazy"></a>` : `<img class="mimg" src="${esc(src)}" alt="${esc(m.name || "사진")}" loading="lazy">`) : "";
+  }
+  const yt = m.type === "link" ? ytId(m.url) : "", dv = m.type === "video" && okId(m.fileId) ? m.fileId : m.type === "link" ? driveId(m.url) : "";
+  if (small) return `<div class="mph">▶</div>`;
+  if (yt) return `<div class="mvid"><iframe src="https://www.youtube.com/embed/${yt}" allowfullscreen loading="lazy" title="영상"></iframe></div>`;
+  if (dv) return `<div class="mvid"><iframe src="https://drive.google.com/file/d/${dv}/preview" allow="autoplay" allowfullscreen loading="lazy" title="영상"></iframe></div>`;
+  if (m.type === "link" && safeLink(m.url)) return `<a class="btn g" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">🔗 ${esc(m.name || m.url)}</a>`;
+  return "";
+}
+const fmtBody = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>')
+  .split("\n").map(l => /^\s*(※|주의|!)/.test(l) ? `<span class="hl">${l}</span>` : l).join("<br>");
+VIEWS.manuals = () => {
+  const m = manOpen && DB.data.manuals.find(x => x.id === manOpen);
+  if (m) {
+    const media = m.media || [];
+    return `<div class="row" style="margin-bottom:10px"><button class="btn g s" id="manBack">← 목록</button><span class="sp"></span><button class="btn y s" data-medit="${m.id}">✏️ 고치기</button><button class="x adm inline" data-mdel="${m.id}">🗑️ 삭제</button></div>
+    <div class="card man-doc"><span class="chip k-${kindOf(m.category)[0]}">${esc(m.category || "기타")}</span>
+      <h2 style="margin:8px 0 2px">${esc(m.title)}</h2>
+      <div class="muted">✍️ ${esc(m.author || "-")} · ${esc(m.updated || m.date)}${m.updated && m.updated !== m.date ? " 수정" : ""}</div>
+      ${m.body ? `<div class="man-body">${fmtBody(m.body)}</div>` : ""}
+      ${media.length ? `<div class="man-media">${media.map(x => mediaHTML(x)).join("")}</div>` : ""}
+    </div>`;
+  }
+  const q = manQ.trim().toLowerCase();
+  const list = DB.data.manuals.filter(x => (!manCat || x.category === manCat) && (!q || [x.title, x.body, x.author].join(" ").toLowerCase().includes(q)))
+    .sort((a, b) => (b.updated || b.date || "").localeCompare(a.updated || a.date || ""));
+  return `<h2>📖 업무매뉴얼</h2>
+  <p class="lead">선배들이 남기는 장비 사용법·업무 노하우입니다. 사진·영상·설명을 <span class="hl">누구나 올릴 수 있어요</span>.</p>
+  <div class="row" style="margin-bottom:10px"><input id="manQ" type="search" placeholder="매뉴얼 검색 (예: 마이크, 프리미어)" value="${esc(manQ)}" style="max-width:320px"><span class="sp"></span><button class="btn c" id="manAdd">＋ 매뉴얼 올리기</button></div>
+  <div class="tabs2" style="flex-wrap:wrap">${["", ...MAN_CATS].map(c => `<button data-mc="${c}" class="${manCat === c ? "on" : ""}">${c || "전체"} ${DB.data.manuals.filter(x => !c || x.category === c).length}</button>`).join("")}</div>
+  ${list.length ? `<div class="man-grid">${list.map(x => { const cover = (x.media || []).find(y => y.type === "image") || (x.media || [])[0];
+    return `<button class="man-card" data-mopen="${x.id}">${cover ? `<div class="man-cover">${mediaHTML(cover, true)}</div>` : `<div class="man-cover none">📖</div>`}
+      <div class="man-info"><span class="chip">${esc(x.category || "기타")}</span><b>${esc(x.title)}</b><small>${esc(x.author || "")} · ${esc(x.updated || x.date)}${(x.media || []).length ? ` · 자료 ${(x.media || []).length}` : ""}</small></div></button>`; }).join("")}</div>`
+    : `<div class="empty">${q || manCat ? "찾는 매뉴얼이 없습니다" : "아직 올라온 매뉴얼이 없습니다. 첫 매뉴얼을 올려 주세요!"}</div>`}`;
+};
+VIEWS.manuals.bind = v => {
+  $("#manBack", v)?.addEventListener("click", () => { manOpen = ""; render(); });
+  $$("[data-mopen]", v).forEach(b => b.onclick = () => { manOpen = b.dataset.mopen; render(); window.scrollTo(0, 0); });
+  $$("[data-mc]", v).forEach(b => b.onclick = () => { manCat = b.dataset.mc; render(); });
+  const q = $("#manQ", v); if (q) q.oninput = () => { manQ = q.value; const pos = q.selectionStart; render(); const n = $("#manQ"); n.focus(); n.setSelectionRange(pos, pos); };
+  $("#manAdd", v)?.addEventListener("click", () => manualForm(null));
+  $$("[data-medit]", v).forEach(b => b.onclick = () => manualForm(DB.data.manuals.find(x => x.id === b.dataset.medit)));
+  $$("[data-mdel]", v).forEach(b => b.onclick = () => ask("이 매뉴얼을 삭제할까요?").then(ok => ok && run(async () => { await DB.del("manuals", b.dataset.mdel); manOpen = ""; render(); }, "삭제했습니다")));
+};
+// 사진은 올리기 전에 크기를 줄여서(가로 최대 1600px) 빠르게 올라가게 함
+function resizeImage(file, max, q) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", q)); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("사진을 읽을 수 없습니다 (" + file.name + ")")); };
+    img.src = url;
+  });
+}
+const fileToDataURL = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error("파일을 읽을 수 없습니다")); r.readAsDataURL(f); });
+const MAX_VIDEO_MB = 25;
+async function uploadOne(file) {
+  if (/^image\//.test(file.type)) {
+    const dataUrl = await resizeImage(file, REMOTE ? 1600 : 800, REMOTE ? 0.85 : 0.7);
+    if (!REMOTE) return { type: "image", src: dataUrl, name: file.name };
+    const j = await DB.call({ action: "upload", name: file.name.replace(/\.\w+$/, "") + ".jpg", mime: "image/jpeg", data: dataUrl.split(",")[1] });
+    return { type: "image", fileId: j.id, name: file.name };
+  }
+  if (/^video\//.test(file.type)) {
+    if (!REMOTE) throw new Error("체험 모드에서는 영상 파일을 올릴 수 없습니다 (영상 링크는 가능)");
+    if (file.size > MAX_VIDEO_MB * 1048576) throw new Error(`영상이 ${MAX_VIDEO_MB}MB보다 큽니다. 유튜브(일부 공개)에 올리고 링크로 넣어 주세요`);
+    const d = await fileToDataURL(file);
+    const j = await DB.call({ action: "upload", name: file.name, mime: file.type, data: d.split(",")[1] });
+    return { type: "video", fileId: j.id, name: file.name };
+  }
+  throw new Error("사진이나 영상 파일만 올릴 수 있습니다 (" + file.name + ")");
+}
+function manualForm(m) {
+  let media = (m?.media || []).slice();
+  openDialog(`<h3>${m ? "매뉴얼 고치기" : "매뉴얼 올리기"}</h3>
+    <div class="form"><label class="f" style="max-width:150px">분류<select name="category">${MAN_CATS.map(c => `<option ${m?.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+    <label class="f" style="flex:2">제목<input name="title" required placeholder="예: 메인 오디오 믹서 켜는 순서" value="${esc(m?.title)}"></label></div>
+    <label class="f">설명<textarea name="body" rows="7" placeholder="순서대로 적어 주세요.&#10;1. ...&#10;2. ...&#10;※ 로 시작하는 줄은 형광펜으로 강조됩니다.">${esc(m?.body)}</textarea></label>
+    <div><div class="muted" style="font-weight:700">사진·영상</div>
+      <div id="mList" class="m-list"></div>
+      <div class="row" style="margin-top:6px"><label class="btn g s" style="cursor:pointer">📷 사진·영상 파일 추가<input type="file" id="mFile" accept="image/*,video/*" multiple hidden></label>
+      <input id="mLink" type="url" placeholder="유튜브·구글드라이브 영상 링크" style="flex:1;min-width:180px"><button type="button" class="btn g s" id="mLinkAdd">링크 추가</button></div>
+      <div class="muted" style="font-size:12px;margin-top:4px">사진은 자동으로 크기를 줄여 올립니다. 영상 파일은 ${MAX_VIDEO_MB}MB까지, 긴 영상은 유튜브(일부 공개) 링크로 넣어 주세요.</div>
+      <div id="mMsg" class="muted" style="font-size:13px;margin-top:4px"></div></div>
+    <label class="f">작성자<select name="author">${memberOptions((m?.author || "").split(" ")[0])}</select></label>`,
+    async (fd, f) => {
+      if ($("#mMsg", f).dataset.busy) { toast("파일을 올리는 중입니다. 잠시 기다려 주세요"); return false; }
+      if (!fd.title.trim()) { toast("제목을 적으세요"); return false; }
+      if (!fd.body.trim() && !media.length) { toast("설명이나 사진·영상을 하나 이상 넣으세요"); return false; }
+      const who = memberBySid(fd.author);
+      await DB.save("manuals", { date: today(), ...(m || {}), category: fd.category, title: fd.title.trim(), body: fd.body, author: who ? `${who.sid} ${who.name}` : (m?.author || ""), updated: today(), media });
+      manOpen = m ? m.id : ""; render(); toast("매뉴얼을 저장했습니다");
+    });
+  const f = $("#dlgForm"), msg = $("#mMsg", f);
+  const draw = () => { $("#mList", f).innerHTML = media.map((x, i) => `<div class="m-item">${x.type === "image" ? mediaHTML(x, true) : `<div class="mph">${x.type === "video" ? "🎬" : "🔗"}</div>`}<span>${esc(x.name || x.url || "")}</span><button type="button" class="x" data-rm="${i}">✕</button></div>`).join("");
+    $$("[data-rm]", f).forEach(b => b.onclick = () => { media.splice(+b.dataset.rm, 1); draw(); }); };
+  $("#mFile", f).onchange = async e => {
+    const files = [...e.target.files]; e.target.value = "";
+    msg.dataset.busy = "1";
+    for (let i = 0; i < files.length; i++) {
+      msg.textContent = `⏳ 올리는 중… (${i + 1}/${files.length}) ${files[i].name}`;
+      try { media.push(await uploadOne(files[i])); draw(); } catch (err) { toast(err.message); }
+    }
+    delete msg.dataset.busy; msg.textContent = files.length ? "✅ 올리기 완료" : "";
+  };
+  $("#mLinkAdd", f).onclick = () => { const u = $("#mLink", f).value.trim();
+    if (!safeLink(u)) return toast("https:// 로 시작하는 링크를 넣으세요");
+    media.push({ type: "link", url: u, name: ytId(u) ? "유튜브 영상" : driveId(u) ? "드라이브 영상" : u }); $("#mLink", f).value = ""; draw(); };
+  draw();
+}
+
 // ───── 업무 기록
 let taskMonth = today().slice(0, 7), taskTab = "list";
 VIEWS.tasks = () => {
@@ -568,7 +702,7 @@ VIEWS.rules = () => `
       <div class="rule"><div class="ic">💡</div><div><b>마지막 퇴실자는 점검</b><p>장비 전원, 조명, 냉난방기를 끄고 문을 잠급니다.</p></div></div>
     </div>
     <div class="card"><h3>📋 업무·생활</h3>
-      <div class="rule"><div class="ic">⏰</div><div><b>배정된 업무 시간 엄수</b><p>못 오게 되면 <span class="hl">미리</span> 부장과 지도교사에게 알립니다.</p></div></div>
+      <div class="rule"><div class="ic">⏰</div><div><b>배정된 업무 시간 엄수</b><p>못 오게 되면 <span class="hl">미리</span> 국장과 지도교사에게 알립니다.</p></div></div>
       <div class="rule"><div class="ic">📝</div><div><b>방과후 빠짐은 업무 기록에 남기기</b><p>업무로 방과후를 빠지면 업무 기록에 '방과후 빠짐'을 표시합니다.</p></div></div>
       <div class="rule"><div class="ic">📱</div><div><b>핸드폰은 관리대장 기록 후 사용</b><p>업무 목적일 때만 사용하고, 끝나면 바로 반납 처리합니다.</p></div></div>
       <div class="rule"><div class="ic">💳</div><div><b>예산은 승인 후 구매</b><p>사용 요청 → 지도교사 승인 → 구매. 승인 없이 산 물품은 처리하지 않습니다.</p></div></div>
@@ -588,7 +722,7 @@ VIEWS.rules = () => `
   <div class="card"><h3>⚖️ 방송부 내부 징계</h3>
     <p class="muted" style="margin-top:-4px">위반 횟수와 정도에 따라 단계적으로 적용합니다.</p>
     <div class="steps">
-      <div class="step"><span class="lv">1단계</span><b>경고</b><small>지도교사·부장의 주의 및 기록</small></div>
+      <div class="step"><span class="lv">1단계</span><b>경고</b><small>지도교사·국장의 주의 및 기록</small></div>
       <div class="step"><span class="lv">2단계</span><b>경위서 제출</b><small>위반 경위 작성 및 재발 방지 다짐</small></div>
       <div class="step"><span class="lv">3단계</span><b>업무·출입 정지</b><small>일정 기간 방송 업무 배제 및 방송실 출입 정지</small></div>
       <div class="step"><span class="lv">최대</span><b>방송부 해고(제명)</b><small>방송부원 자격 상실</small></div>
@@ -613,7 +747,7 @@ VIEWS.members.bind = v => {
     openDialog(`<h3>${m ? "부원 수정" : "부원 추가"}</h3>
       <div class="form"><label class="f">학번<input name="sid" required value="${esc(m?.sid)}"></label><label class="f">이름<input name="name" required value="${esc(m?.name)}"></label></div>
       <label class="f">학년<select name="grade">${GRADES.map(g => `<option value="${g}" ${gradeOf(m || {}) === g ? "selected" : ""}>${g}학년</option>`).join("")}</select></label>
-      <label class="f">역할<input name="role" list="roleList" value="${esc(m?.role || "부원")}"></label><datalist id="roleList">${SITE.roles.map(r => `<option value="${esc(r)}">`).join("")}</datalist>
+      <label class="f">역할<select name="role"><option value="">선택</option>${[...new Set([...SITE.roles, ...(m?.role && !SITE.roles.includes(m.role) ? [m.role] : [])])].map(r => `<option ${m?.role === r ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
       <label class="f">상태<select name="active"><option value="Y">활동 중</option><option value="N" ${m?.active === "N" ? "selected" : ""}>활동 종료 (명단에서 숨김, 기록은 유지)</option></select></label>
       <label class="f">메모<input name="memo" value="${esc(m?.memo)}"></label>`,
       async fd => {
@@ -625,12 +759,12 @@ VIEWS.members.bind = v => {
   $("#mAdd", v)?.addEventListener("click", () => form(null));
   $$("[data-medit]", v).forEach(b => b.onclick = () => form(DB.data.members.find(m => m.id === b.dataset.medit)));
   $("#mBulk", v)?.addEventListener("click", () => openDialog(`<h3>여러 명 붙여넣기</h3>
-    <p class="muted" style="margin:0">한 줄에 한 명씩 <b>학번 이름 역할</b> 순서로 붙여넣으세요. 학년은 학번 첫 자리로 자동 지정됩니다. (엑셀에서 복사해도 되고, 역할은 생략 가능)</p>
+    <p class="muted" style="margin:0">한 줄에 한 명씩 <b>학번 이름 역할</b> 순서로 붙여넣으세요. 역할: ${SITE.roles.join(", ")}. 학년은 학번 첫 자리로 자동 지정됩니다. (엑셀에서 복사해도 되고, 역할은 생략 가능)</p>
     <textarea name="txt" rows="8" placeholder="10101 홍길동 아나운서&#10;10102 김철수"></textarea>`,
     async fd => {
       const recs = fd.txt.split(/\n/).map(l => l.trim().split(/[\t ,]+/)).filter(a => a.length >= 2 && a[0])
         .filter(a => !DB.data.members.some(x => String(x.sid) === a[0]))
-        .map(a => ({ id: uid(), sid: a[0], grade: gradeOf({ sid: a[0] }), name: a[1], role: a.slice(2).join(" ") || "부원", active: "Y", memo: "" }));
+        .map(a => ({ id: uid(), sid: a[0], grade: gradeOf({ sid: a[0] }), name: a[1], role: SITE.roles.includes(a.slice(2).join(" ")) ? a.slice(2).join(" ") : "", active: "Y", memo: "" }));
       if (!recs.length) { toast("추가할 새 부원이 없습니다"); return false; }
       await DB.saveMany("members", recs); render(); toast(`${recs.length}명 추가했습니다`);
     }));
@@ -648,6 +782,7 @@ VIEWS.search = () => {
     ["🎬 업무기록", "tasks", DB.data.tasks.filter(t => has(t.title, t.place, t.note, ...(t.roster || []).map(r => r.sid + " " + r.name + " " + missText(r)))).map(t => `<b>${mark(t.title)}</b> <span class="muted">${fmtDate(t.date)} · ${(t.roster || []).length}명</span><div class="muted">${(t.roster || []).map(r => mark(r.sid + " " + r.name) + (r.skip ? "★" : "")).join(", ")}</div>`)],
     ["👥 부원", "members", DB.data.members.filter(m => has(m.sid, m.name, m.role)).map(m => `<b>${mark(m.sid + " " + m.name)}</b> <span class="muted">${esc(m.role)}${m.active === "N" ? " · 활동 종료" : ""}</span>`)],
     ["📺 영상송출", "videos", DB.data.videos.filter(x => has(x.title, x.period, x.note, x.date)).map(x => `<b>${mark(x.title || "영상송출")}</b> <span class="muted">${fmtDate(x.date)} ${esc(x.period)}${x.done === "Y" ? " · ✅ 송출 완료" : ""}</span>`)],
+    ["📖 업무매뉴얼", "manuals", DB.data.manuals.filter(x => has(x.title, x.body, x.author, x.category)).map(x => `<b>${mark(x.title)}</b> <span class="muted">${esc(x.category)} · ${esc(x.author || "")}</span>`)],
     ["📱 핸드폰", "phones", DB.data.phones.filter(p => has(label(p.sid), p.reason)).map(p => `<b>${mark(label(p.sid))}</b> <span class="muted">${fmtDate(p.date)} ${esc(p.out)} · ${mark(p.reason)}${p.returned === "Y" ? "" : " · 미반납"}</span>`)],
     ["💰 예산요청", "budget", DB.data.requests.filter(r => has(r.name, r.purpose, label(r.sid))).map(r => `<b>${mark(r.name)}</b> <span class="muted">${won(num(r.price) * (num(r.qty) || 1))} · ${mark(label(r.sid))} · ${esc(r.status)}</span>`)]
   ].filter(x => x[2].length);
