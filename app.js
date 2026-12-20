@@ -756,11 +756,11 @@ let memGrade = "";
 VIEWS.members = () => {
   const list = members(true).filter(m => !memGrade || gradeOf(m) === memGrade).sort((a, b) => (gradeOf(a) || "9").localeCompare(gradeOf(b) || "9") || String(a.sid).localeCompare(String(b.sid), "ko", { numeric: true }));
   return `<h2>👥 부원 명단</h2>
-  <p class="lead">출석·업무·핸드폰·예산 기록은 이 명단의 학번으로 연결됩니다.${isAdmin() ? "" : " (명단 수정은 지도교사만 할 수 있습니다)"}</p>
-  <div class="row" style="margin-bottom:12px">${gradeTabs(memGrade, "data-mg")}<span class="sp"></span><button class="btn g adm inline" id="mBulk">📋 여러 명 붙여넣기</button><button class="btn c adm inline" id="mAdd">＋ 부원 추가</button></div>
-  <div class="card tw">${list.length ? `<table><tr><th>학년</th><th>학번</th><th>이름</th><th>역할</th><th>상태</th><th class="hide-m">메모</th><th class="adm"></th></tr>
+  <p class="lead">출석·업무·핸드폰·예산 기록은 이 명단의 학번으로 연결됩니다.새로 들어온 부원은 직접 등록하고, 역할이 바뀌면 ✏️로 고쳐 주세요.</p>
+  <div class="row" style="margin-bottom:12px">${gradeTabs(memGrade, "data-mg")}<span class="sp"></span><button class="btn g" id="mBulk">📋 여러 명 붙여넣기</button><button class="btn c" id="mAdd">＋ 부원 추가</button></div>
+  <div class="card tw">${list.length ? `<table><tr><th>학년</th><th>학번</th><th>이름</th><th>역할</th><th>상태</th><th class="hide-m">메모</th><th></th></tr>
     ${list.map(m => `<tr style="${m.active === "N" ? "opacity:.5" : ""}"><td><span class="chip g${gradeOf(m)}">${gradeOf(m) ? gradeOf(m) + "학년" : "-"}</span></td><td>${esc(m.sid)}</td><td><b>${esc(m.name)}</b></td><td>${esc(m.role)}</td><td>${m.active === "N" ? "활동 종료" : "활동 중"}</td><td class="hide-m">${esc(m.memo)}</td>
-      <td class="adm"><button class="x" data-medit="${m.id}">✏️</button></td></tr>`).join("")}</table>` : `<div class="empty">등록된 부원이 없습니다</div>`}</div>`;
+      <td><button class="x" data-medit="${m.id}">✏️</button></td></tr>`).join("")}</table>` : `<div class="empty">등록된 부원이 없습니다</div>`}</div>`;
 };
 VIEWS.members.bind = v => {
   const form = m => {

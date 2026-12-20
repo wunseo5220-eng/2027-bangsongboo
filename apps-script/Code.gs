@@ -24,7 +24,7 @@ const TABLES = {
   manuals:    { sheet: "업무매뉴얼",     cols: [["id","ID"],["date","작성일"],["updated","수정일"],["category","분류"],["title","제목"],["body","설명"],["author","작성자"],["mediaText","자료 개수"],["media","자료데이터(수정금지)"]] },
   requests:   { sheet: "예산사용요청",   cols: [["id","ID"],["date","날짜"],["sid","신청자학번"],["requester","신청자"],["name","품목"],["price","가격"],["qty","수량"],["purpose","용도"],["link","링크"],["budgetId","예산항목ID"],["status","상태"],["memo","메모"]] }
 };
-const ADMIN_ONLY = ["members", "schedule", "budget"];
+const ADMIN_ONLY = ["schedule", "budget"];   // 부원 명단은 학생도 등록·수정 가능
 
 function roleOf(key) {
   if (key && key === ADMIN_KEY) return "admin";
