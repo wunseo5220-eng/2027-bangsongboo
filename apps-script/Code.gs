@@ -201,6 +201,15 @@ function uploadFolder() {
   return f;
 }
 function upload(body) {
+  // 드라이브 오류가 나도 사이트에 '진짜 이유'가 보이도록 감싸기
+  try { return uploadInner(body); }
+  catch (e) {
+    const m = String(e && e.message || e);
+    if (/permission|authoriz|권한/i.test(m)) return { ok: false, error: "드라이브 권한이 없습니다 — 시트 코드에서 authorizeDrive 를 실행해 허용해 주세요" };
+    return { ok: false, error: "드라이브 저장 오류: " + m.slice(0, 200) };
+  }
+}
+function uploadInner(body) {
   const mime = String(body.mime || "");
   if (!UPLOAD_TYPES.test(mime)) return { ok: false, error: "사진이나 영상 파일만 올릴 수 있습니다" };
   let bytes;

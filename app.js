@@ -71,7 +71,7 @@ const DB = {
     body.key = this.key;
     let j;
     try { const r = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }); j = JSON.parse(await r.text()); }
-    catch (e) { throw new Error("업로드 실패: 구글 시트가 파일을 받지 못했습니다 (시트 코드의 드라이브 권한 승인이 필요할 수 있어요)"); }
+    catch (e) { throw new Error("업로드 실패: 구글 시트에서 오류가 났습니다. 시트 코드를 최신으로 바꾸면 자세한 이유가 표시됩니다"); }
     if (!j.ok) throw new Error(j.error || "업로드 실패");
     return j;
   },
