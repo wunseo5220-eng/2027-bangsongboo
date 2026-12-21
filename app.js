@@ -71,7 +71,7 @@ const DB = {
     body.key = this.key;
     let j;
     try { const r = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }); j = JSON.parse(await r.text()); }
-    catch (e) { throw new Error("업로드 실패: 인터넷 연결을 확인하고 다시 시도하세요"); }
+    catch (e) { throw new Error("업로드 실패: 구글 시트가 파일을 받지 못했습니다 (시트 코드의 드라이브 권한 승인이 필요할 수 있어요)"); }
     if (!j.ok) throw new Error(j.error || "업로드 실패");
     return j;
   },
@@ -145,8 +145,11 @@ function openDialog(html, onSubmit, okLabel) {
   f.onsubmit = async e => {
     if (e.submitter && e.submitter.value === "cancel") return;
     e.preventDefault();
-    const fd = Object.fromEntries(new FormData(f).entries());
+    if (f.dataset.busy) return;            // 저장 버튼 두 번 눌러 두 번 저장되는 것 방지
+    const fd = Object.fromEntries(new FormData(f).entries()), ok = f.querySelector("button[value=ok]");
+    f.dataset.busy = "1"; if (ok) { ok.disabled = true; ok.dataset.t = ok.textContent; ok.textContent = "저장 중…"; }
     try { const keep = await onSubmit(fd, f); if (keep !== false) dlg.close(); } catch (err) { toast(err.message || "저장하지 못했습니다"); }
+    finally { delete f.dataset.busy; if (ok) { ok.disabled = false; ok.textContent = ok.dataset.t; } }
   };
   dlg.showModal();
   const first = f.querySelector("input,select,textarea"); if (first) first.focus();
@@ -465,12 +468,15 @@ function manualForm(m) {
     $$("[data-rm]", f).forEach(b => b.onclick = () => { media.splice(+b.dataset.rm, 1); draw(); }); };
   $("#mFile", f).onchange = async e => {
     const files = [...e.target.files]; e.target.value = "";
-    msg.dataset.busy = "1";
+    msg.dataset.busy = "1"; msg.style.color = "";
+    const fails = [];
     for (let i = 0; i < files.length; i++) {
       msg.textContent = `⏳ 올리는 중… (${i + 1}/${files.length}) ${files[i].name}`;
-      try { media.push(await uploadOne(files[i])); draw(); } catch (err) { toast(err.message); }
+      try { media.push(await uploadOne(files[i])); draw(); } catch (err) { fails.push(err.message); }
     }
-    delete msg.dataset.busy; msg.textContent = files.length ? "✅ 올리기 완료" : "";
+    delete msg.dataset.busy;
+    if (fails.length) { msg.style.color = "var(--coral)"; msg.textContent = `⚠️ ${fails.length}개를 올리지 못했습니다: ${fails[0]}`; }
+    else msg.textContent = files.length ? "✅ 올리기 완료" : "";
   };
   $("#mLinkAdd", f).onclick = () => { const u = $("#mLink", f).value.trim();
     if (!safeLink(u)) return toast("https:// 로 시작하는 링크를 넣으세요");

@@ -181,6 +181,15 @@ function doPost(e) {
   }
 }
 
+// ▶ 처음 한 번: 위 함수 선택 칸에서 authorizeDrive 를 고르고 [실행] → 권한 허용
+//   (업무매뉴얼 사진을 드라이브에 저장할 권한을 승인하고, 저장 폴더를 만듭니다)
+function authorizeDrive() {
+  const f = uploadFolder();
+  const test = f.createFile(Utilities.newBlob("ok", "text/plain", "권한확인.txt"));
+  test.setTrashed(true);
+  Logger.log("드라이브 권한 OK — 폴더: " + f.getName() + " / " + f.getUrl());
+}
+
 // 업무매뉴얼 사진·영상 → 구글 드라이브 '방송부 업무매뉴얼 자료' 폴더에 저장
 const UPLOAD_TYPES = /^(image\/(jpeg|png|gif|webp)|video\/(mp4|webm|quicktime|x-m4v))$/;
 function uploadFolder() {
