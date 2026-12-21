@@ -234,7 +234,7 @@ VIEWS.schedule = () => {
   const item = s => { const m0 = +s.month === 0, sub = [s.date, s.owner ? "담당 " + s.owner : "", s.note].filter(Boolean).join(" · ");
     return `<li class="${s.done === "Y" ? "done" : ""}">${m0 ? `<span class="dot" style="background:${kindOf(s.title)[1]}"></span>`
       : `<input type="checkbox" class="ck" data-done="${s.id}" ${s.done === "Y" ? "checked" : ""} ${isAdmin() ? "" : "disabled"} title="${isAdmin() ? "완료 체크" : "완료 체크는 지도교사만"}" style="--c:${kindOf(s.title)[1]}">`}
-      <span class="t">${esc(s.title)}${sub ? `<span class="d">${esc(sub)}</span>` : ""}</span>
+      <span class="t">${esc(s.title)}${nb(s.id)}${sub ? `<span class="d">${esc(sub)}</span>` : ""}</span>
       <button class="x adm" data-edit="${s.id}" title="수정">✏️</button></li>`; };
   return `
   <h2>📅 연간 업무 일정 · 체크리스트</h2>
@@ -323,7 +323,7 @@ VIEWS.videos = () => {
   const card = (x, big) => { const l = safeLink(x.link);
     return `<div class="vid ${x.date === t ? "today" : ""} ${x.done === "Y" ? "done" : ""}">
       <div class="vdate"><b>${fmtDate(x.date)}</b><span>${esc(x.period)}</span>${x.date === t ? `<i>오늘</i>` : ""}</div>
-      <div class="vbody"><div class="vt">${esc(x.title || "영상송출")}</div>${x.note ? `<div class="muted">${esc(x.note)}</div>` : ""}
+      <div class="vbody"><div class="vt">${esc(x.title || "영상송출")}${nb(x.id)}</div>${x.note ? `<div class="muted">${esc(x.note)}</div>` : ""}
         <div class="row" style="margin-top:8px">${l ? `<a class="btn c ${big ? "" : "s"}" href="${esc(l)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">▶ 영상 열기</a>` : `<span class="muted">링크 없음</span>`}
         <label class="vdone"><input type="checkbox" data-vdone="${x.id}" ${x.done === "Y" ? "checked" : ""}> 송출 완료</label>
         <span class="sp"></span><button class="x adm inline" data-vedit="${x.id}">✏️ 수정</button></div></div></div>`; };
@@ -397,7 +397,7 @@ VIEWS.manuals = () => {
   <div class="tabs2" style="flex-wrap:wrap">${["", ...MAN_CATS].map(c => `<button data-mc="${c}" class="${manCat === c ? "on" : ""}">${c || "전체"} ${DB.data.manuals.filter(x => !c || x.category === c).length}</button>`).join("")}</div>
   ${list.length ? `<div class="man-grid">${list.map(x => { const cover = (x.media || []).find(y => y.type === "image") || (x.media || [])[0];
     return `<button class="man-card" data-mopen="${x.id}">${cover ? `<div class="man-cover">${mediaHTML(cover, true)}</div>` : `<div class="man-cover none">📖</div>`}
-      <div class="man-info"><span class="chip">${esc(x.category || "기타")}</span><b>${esc(x.title)}</b><small>${esc(x.author || "")} · ${esc(x.updated || x.date)}${(x.media || []).length ? ` · 자료 ${(x.media || []).length}` : ""}</small></div></button>`; }).join("")}</div>`
+      <div class="man-info"><span class="chip">${esc(x.category || "기타")}</span><b>${esc(x.title)}${nb(x.id)}</b><small>${esc(x.author || "")} · ${esc(x.updated || x.date)}${(x.media || []).length ? ` · 자료 ${(x.media || []).length}` : ""}</small></div></button>`; }).join("")}</div>`
     : `<div class="empty">${q || manCat ? "찾는 매뉴얼이 없습니다" : "아직 올라온 매뉴얼이 없습니다. 첫 매뉴얼을 올려 주세요!"}</div>`}`;
 };
 VIEWS.manuals.bind = v => {
@@ -498,7 +498,7 @@ VIEWS.tasks = () => {
   <div class="row" style="margin-bottom:12px"><label class="f" style="max-width:180px">월<input type="month" id="tMonth" value="${taskMonth}"></label><span class="sp"></span><button class="btn c" id="tAdd">＋ 업무 기록</button></div>
   <div class="stats"><div class="stat"><small>업무</small><b>${list.length}건</b></div><div class="stat"><small>연인원</small><b>${people}명</b></div><div class="stat"><small>방과후 빠짐</small><b>${skips}명</b></div><div class="stat"><small>수업 빠짐</small><b>${misses}명</b></div></div>
   ${list.map(t => { const r = t.roster || [];
-    return `<div class="task"><div class="row"><span class="chip k-${kindOf(t.title)[0]}">${fmtDate(t.date)}${t.time ? " " + esc(t.time) : ""}</span><span class="ttl">${esc(t.title)}</span><span class="sp"></span>
+    return `<div class="task"><div class="row"><span class="chip k-${kindOf(t.title)[0]}">${fmtDate(t.date)}${t.time ? " " + esc(t.time) : ""}</span><span class="ttl">${esc(t.title)}${nb(t.id)}</span><span class="sp"></span>
       <span class="cnt">${r.length}명</span>${r.filter(x => x.skip).length ? `<span class="chip st-대기">방과후 빠짐 ${r.filter(x => x.skip).length}</span>` : ""}${r.filter(x => x.miss).length ? `<span class="chip k-촬영">수업 빠짐 ${r.filter(x => x.miss).length}</span>` : ""}
       <button class="x" data-edit="${t.id}">✏️ 수정</button><button class="x adm inline" data-del="${t.id}">🗑️</button></div>
       ${t.place || t.note ? `<div class="muted" style="margin-top:4px">${t.place ? "📍 " + esc(t.place) : ""} ${t.note ? "· " + esc(t.note) : ""}</div>` : ""}
@@ -600,7 +600,7 @@ VIEWS.phones = () => {
   <div class="row" style="margin-bottom:10px"><div class="tabs2" style="margin:0"><button data-pw="0" class="${phoneWaitOnly ? "" : "on"}">월별 기록</button><button data-pw="1" class="${phoneWaitOnly ? "on" : ""}">허가 대기 (${wait.length})</button></div>
     ${phoneWaitOnly ? "" : `<input type="month" id="pMonth" value="${phoneMonth}" style="max-width:170px">`}</div>
   <div class="card tw">${list.length ? `<table><tr><th>사용 날짜</th><th>학생</th><th>사유</th><th>선생님 허가</th><th></th></tr>
-    ${list.map(p => `<tr><td>${fmtDate(p.date)}</td><td><b>${esc(label(p.sid))}</b></td><td>${esc(p.reason)}</td>
+    ${list.map(p => `<tr><td>${fmtDate(p.date)}</td><td><b>${esc(label(p.sid))}</b>${nb(p.id)}</td><td>${esc(p.reason)}</td>
       <td><button class="apv ${p.approved === "Y" ? "on" : ""}" data-apv="${p.id}" title="선생님만 체크할 수 있습니다">${p.approved === "Y" ? "✔ 허가" : "🔒 미허가"}</button></td>
       <td><button class="x adm inline" data-del="${p.id}">🗑️</button></td></tr>`).join("")}</table>` : `<div class="empty">${phoneWaitOnly ? "허가 대기 중인 기록이 없습니다" : "기록 없음"}</div>`}</div>`;
 };
@@ -673,7 +673,7 @@ VIEWS.budget = () => {
     <button class="btn c" id="rqAdd">요청 올리기</button></div></div>
   <div class="row" style="margin-bottom:10px"><div class="tabs2" style="margin:0">${["전체", ...SITE.budgetStatuses].map(s => `<button data-rf="${s}" class="${reqFilter === s ? "on" : ""}">${s}${s === "전체" ? "" : " " + DB.data.requests.filter(r => r.status === s).length}</button>`).join("")}</div></div>
   <div class="card tw">${reqs.length ? `<table><tr><th>날짜</th><th>신청자</th><th>품목</th><th class="n">금액</th><th>용도</th><th class="hide-m">항목</th><th>링크</th><th>상태</th></tr>
-    ${reqs.map(r => `<tr><td>${fmtDate(r.date)}</td><td>${esc(label(r.sid))}</td><td><b>${esc(r.name)}</b>${num(r.qty) > 1 ? ` <span class="muted">×${esc(r.qty)}</span>` : ""}</td>
+    ${reqs.map(r => `<tr><td>${fmtDate(r.date)}</td><td>${esc(label(r.sid))}</td><td><b>${esc(r.name)}</b>${nb(r.id)}${num(r.qty) > 1 ? ` <span class="muted">×${esc(r.qty)}</span>` : ""}</td>
       <td class="n">${won(num(r.price) * (num(r.qty) || 1))}</td><td>${esc(r.purpose)}</td><td class="hide-m">${esc(bname(r.budgetId))}</td>
       <td>${/^https?:\/\//i.test(r.link || "") ? `<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">🔗 열기</a>` : "-"}</td>
       <td>${isAdmin() ? `<select data-st="${r.id}" style="padding:3px 6px;font-size:13px;width:auto">${SITE.budgetStatuses.map(s => `<option ${r.status === s ? "selected" : ""}>${s}</option>`).join("")}</select> <button class="x" data-rdel="${r.id}">🗑️</button>`
@@ -759,7 +759,7 @@ VIEWS.members = () => {
   <p class="lead">출석·업무·핸드폰·예산 기록은 이 명단의 학번으로 연결됩니다.새로 들어온 부원은 직접 등록하고, 역할이 바뀌면 ✏️로 고쳐 주세요.</p>
   <div class="row" style="margin-bottom:12px">${gradeTabs(memGrade, "data-mg")}<span class="sp"></span><button class="btn g" id="mBulk">📋 여러 명 붙여넣기</button><button class="btn c" id="mAdd">＋ 부원 추가</button></div>
   <div class="card tw">${list.length ? `<table><tr><th>학년</th><th>학번</th><th>이름</th><th>역할</th><th>상태</th><th class="hide-m">메모</th><th></th></tr>
-    ${list.map(m => `<tr style="${m.active === "N" ? "opacity:.5" : ""}"><td><span class="chip g${gradeOf(m)}">${gradeOf(m) ? gradeOf(m) + "학년" : "-"}</span></td><td>${esc(m.sid)}</td><td><b>${esc(m.name)}</b></td><td>${esc(m.role)}</td><td>${m.active === "N" ? "활동 종료" : "활동 중"}</td><td class="hide-m">${esc(m.memo)}</td>
+    ${list.map(m => `<tr style="${m.active === "N" ? "opacity:.5" : ""}"><td><span class="chip g${gradeOf(m)}">${gradeOf(m) ? gradeOf(m) + "학년" : "-"}</span></td><td>${esc(m.sid)}</td><td><b>${esc(m.name)}</b>${nb(m.id)}</td><td>${esc(m.role)}</td><td>${m.active === "N" ? "활동 종료" : "활동 중"}</td><td class="hide-m">${esc(m.memo)}</td>
       <td><button class="x" data-medit="${m.id}">✏️</button></td></tr>`).join("")}</table>` : `<div class="empty">등록된 부원이 없습니다</div>`}</div>`;
 };
 VIEWS.members.bind = v => {
@@ -811,6 +811,33 @@ VIEWS.search = () => {
     ${hits.slice(0, 30).map(h => `<div class="hit">${h}</div>`).join("")}</div>`).join("") || `<div class="empty">검색 결과가 없습니다</div>`}`;
 };
 
+// ───────── 새 글 N 표시 (이 기기 기준) ─────────
+// 탭을 열면 그 탭의 기록을 '본 것'으로 저장하고, 다음에 새로 생긴 기록이 있으면 메뉴에 N을 띄움
+const TAB_COLS = { schedule: ["schedule"], videos: ["videos"], attend: ["attendance"], tasks: ["tasks"], phones: ["phones"], budget: ["requests", "budget"], manuals: ["manuals"], members: ["members"] };
+const sig = (col, x) => col === "manuals" ? x.id + "@" + (x.updated || "") : String(x.id);
+let seen = store.get("bc-seen", null), fresh = new Set();
+function seenReady() {
+  if (!DB.role || !DB.loaded) return false;
+  if (!seen) { seen = {}; COLS.forEach(c => seen[c] = DB.data[c].map(x => sig(c, x))); store.set("bc-seen", seen); } // 처음 연 기기는 모두 본 것으로
+  COLS.forEach(c => { if (!seen[c]) seen[c] = DB.data[c].map(x => sig(c, x)); });
+  return true;
+}
+const unseen = c => { const S = new Set(seen[c] || []); return DB.data[c].filter(x => !S.has(sig(c, x))); };
+function markSeen(name) {
+  if (!TAB_COLS[name] || !seenReady()) return;
+  TAB_COLS[name].forEach(c => { unseen(c).forEach(x => fresh.add(String(x.id))); seen[c] = DB.data[c].map(x => sig(c, x)); });
+  store.set("bc-seen", seen);
+}
+function updateNav() {
+  const ok = seenReady();
+  $$("#nav a").forEach(a => { const cols = TAB_COLS[a.dataset.v]; let b = a.querySelector(".nbadge");
+    const n = ok && cols ? cols.reduce((s, c) => s + unseen(c).length, 0) : 0;
+    if (n && !b) { b = document.createElement("i"); b.className = "nbadge"; b.textContent = "N"; a.appendChild(b); }
+    if (!n && b) b.remove();
+    if (b) b.title = `새 기록 ${n}건`; });
+}
+const nb = id => fresh.has(String(id)) ? `<i class="newb">N</i>` : "";
+
 // ───────── 화면 전환 ─────────
 const OPEN_VIEWS = ["rules"];
 function current() { const h = location.hash.slice(1); return VIEWS[h] ? h : "home"; }
@@ -824,7 +851,9 @@ function render() {
       <button class="btn c" id="lockKey">🔑 키 입력</button><p style="margin-top:18px"><a href="#rules">📌 방송부 수칙은 누구나 볼 수 있습니다 →</a></p></div>`;
     $("#lockKey").onclick = askKey; return;
   }
+  markSeen(name);
   v.innerHTML = VIEWS[name]();
+  updateNav();
   VIEWS[name].bind?.(v);
 }
 function updateTop() {
@@ -867,6 +896,6 @@ $("#logo").innerHTML = MASCOT.heads("mascot");
 $("#siteTitle").textContent = SITE.title; document.title = SITE.title;
 $("#keyBtn").onclick = askKey;
 $("#searchForm").onsubmit = e => { e.preventDefault(); query = $("#q").value; if (location.hash === "#search") render(); else location.hash = "search"; };
-window.addEventListener("hashchange", () => { draftAtt = {}; render(); window.scrollTo(0, 0); });
+window.addEventListener("hashchange", () => { draftAtt = {}; fresh = new Set(); render(); window.scrollTo(0, 0); });
 $("#view").innerHTML = `<div class="empty">불러오는 중…</div>`;
 refresh();

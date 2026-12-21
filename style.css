@@ -250,3 +250,9 @@ body.admin .adm.inline{display:inline-flex}
 .m-item span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .after-f{grid-template-columns:1fr 1fr}
 .after-f input{border-color:var(--butter)}
+
+/* 새 글 N 표시 */
+.nav a{position:relative}
+.nbadge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:99px;background:var(--coral);color:#fff;font-style:normal;font-size:11px;font-weight:900;display:grid;place-items:center;border:2px solid #fff;animation:pop .3s}
+@keyframes pop{from{transform:scale(0)}}
+.newb{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--coral);color:#fff;font-style:normal;font-size:11px;font-weight:900;margin-left:5px;vertical-align:2px;font-family:Pretendard,sans-serif}
