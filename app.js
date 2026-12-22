@@ -210,7 +210,8 @@ VIEWS.home = () => {
   <div class="stats">
     <div class="stat"><small>활동 부원 <span style="font-weight:500">(${GRADES.map(g => g + "학년 " + members().filter(m => gradeOf(m) === g).length).join(" · ")})</span></small><b>${members().length}명</b></div>
     <div class="stat"><small>오늘 출석</small><b>${att.filter(a => a.status === "출석" || a.status === "지각").length}/${members().length}</b></div>
-    <div class="stat"><small>이번 달 업무 기록</small><b>${monthTasks.length}건</b></div>
+    ${(() => { const un = DB.data.tasks.filter(x => !(x.roster || []).length && (x.date || "") >= t).length;
+      return un ? `<a class="stat" href="#tasks" style="text-decoration:none;border-color:var(--butter)"><small>인원 정해야 할 업무</small><b style="color:var(--coral)">${un}건</b></a>` : `<div class="stat"><small>이번 달 업무 기록</small><b>${monthTasks.length}건</b></div>`; })()}
     <a class="stat" href="#phones" style="text-decoration:none"><small>핸드폰 허가 대기</small><b style="color:${phoneWait.length ? "var(--coral)" : "inherit"}">${phoneWait.length}건</b></a>
   </div>
   ${(() => { const tv = DB.data.videos.filter(x => x.date === today() && x.done !== "Y").sort((a, b) => String(a.period).localeCompare(String(b.period), "ko", { numeric: true }));
@@ -500,13 +501,13 @@ VIEWS.tasks = () => {
   const list = DB.data.tasks.filter(t => (t.date || "").slice(0, 7) === taskMonth).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
   const people = list.reduce((s, t) => s + (t.roster || []).length, 0), skips = list.reduce((s, t) => s + (t.roster || []).filter(r => r.skip).length, 0), misses = list.reduce((s, t) => s + (t.roster || []).filter(r => r.miss).length, 0);
   return `<h2>🎬 업무 기록</h2>${tabs}
-  <p class="lead">업무가 생길 때마다 동원 인원과 <span class="hl">방과후 빠짐 · 수업 빠짐</span>을 기록합니다.</p>
+  <p class="lead">업무가 생기면 먼저 업무만 올리고, 일할 부원은 방송부에서 정해 <b>👥 인원 정하기</b>로 채웁니다. <span class="hl">방과후 빠짐 · 수업 빠짐</span>도 함께 기록합니다.</p>
   <div class="row" style="margin-bottom:12px"><label class="f" style="max-width:180px">월<input type="month" id="tMonth" value="${taskMonth}"></label><span class="sp"></span><button class="btn c" id="tAdd">＋ 업무 기록</button></div>
   <div class="stats"><div class="stat"><small>업무</small><b>${list.length}건</b></div><div class="stat"><small>연인원</small><b>${people}명</b></div><div class="stat"><small>방과후 빠짐</small><b>${skips}명</b></div><div class="stat"><small>수업 빠짐</small><b>${misses}명</b></div></div>
   ${list.map(t => { const r = t.roster || [];
     return `<div class="task"><div class="row"><span class="chip k-${kindOf(t.title)[0]}">${fmtDate(t.date)}${t.time ? " " + esc(t.time) : ""}</span><span class="ttl">${esc(t.title)}${nb(t.id)}</span><span class="sp"></span>
-      <span class="cnt">${r.length}명</span>${r.filter(x => x.skip).length ? `<span class="chip st-대기">방과후 빠짐 ${r.filter(x => x.skip).length}</span>` : ""}${r.filter(x => x.miss).length ? `<span class="chip k-촬영">수업 빠짐 ${r.filter(x => x.miss).length}</span>` : ""}
-      <button class="x" data-edit="${t.id}">✏️ 수정</button><button class="x adm inline" data-del="${t.id}">🗑️</button></div>
+      ${r.length ? `<span class="cnt">${r.length}명</span>` : `<span class="chip st-대기">👥 인원 미정</span>`}${r.filter(x => x.skip).length ? `<span class="chip st-대기">방과후 빠짐 ${r.filter(x => x.skip).length}</span>` : ""}${r.filter(x => x.miss).length ? `<span class="chip k-촬영">수업 빠짐 ${r.filter(x => x.miss).length}</span>` : ""}
+      ${r.length ? `<button class="x" data-edit="${t.id}">✏️ 수정</button>` : `<button class="btn y s" data-edit="${t.id}">👥 인원 정하기</button>`}<button class="x adm inline" data-del="${t.id}">🗑️</button></div>
       ${t.place || t.note ? `<div class="muted" style="margin-top:4px">${t.place ? "📍 " + esc(t.place) : ""} ${t.note ? "· " + esc(t.note) : ""}</div>` : ""}
       <div class="roster">${r.map(x => `<span class="chip ${x.skip || x.miss ? "skip" : ""}">${esc(x.sid)} ${esc(x.name)}${x.skip ? " · 🏫 방과후 빠짐" + (afterText(x) ? " " + esc(afterText(x)) : "") : ""}${x.miss ? " · 📚 수업 빠짐 " + esc(missText(x)) : ""}</span>`).join("")}</div></div>`; }).join("") || `<div class="empty">${taskMonth.replace("-", "년 ")}월 기록이 없습니다</div>`}`;
 };
@@ -549,14 +550,13 @@ function taskForm(t) {
     <label class="f">업무명<input name="title" list="titleList" required value="${esc(t?.title)}" placeholder="일정에서 고르거나 직접 입력"></label>
     <datalist id="titleList">${titles.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
     <label class="f">장소<input name="place" value="${esc(t?.place)}"></label>
-    <div><div class="muted" style="font-weight:700">동원 인원 · <span id="pkCnt"></span></div>
+    <div><div class="muted" style="font-weight:700">동원 인원 · <span id="pkCnt"></span> <span style="font-weight:400">(아직 안 정했으면 비워 두고 저장해도 됩니다)</span></div>
     <div class="muted" style="font-size:12px;margin-bottom:6px">이름을 체크한 뒤, 빠지는 게 있으면 '방과후 빠짐'·'수업 빠짐'을 누르세요. 방과후 빠짐은 방과후 반 이름·담당 선생님, 수업 빠짐은 반·교시·과목·선생님을 적습니다.</div>
     <div id="gTabs"></div><div class="pick" id="pick"></div></div>
     <label class="f">메모<input name="note" value="${esc(t?.note)}"></label>`,
     async () => {
       const roster = members(true).filter(m => st[String(m.sid)]).map(m => { const o = st[String(m.sid)];
         return { sid: m.sid, name: m.name, skip: !!o.skip, after: o.skip ? { name: o.skip.name.trim(), teacher: o.skip.teacher.trim() } : null, miss: o.miss ? { cls: o.miss.cls.trim(), period: o.miss.period.trim(), subject: o.miss.subject.trim(), teacher: o.miss.teacher.trim() } : null }; });
-      if (!roster.length) { toast("동원 인원을 1명 이상 고르세요"); return false; }
       const badA = roster.find(r => r.after && !r.after.name && !r.after.teacher);
       if (badA) { toast(`${badA.name}: 방과후 반 이름이나 담당 선생님을 적으세요`); return false; }
       const bad = roster.find(r => r.miss && !r.miss.subject && !r.miss.teacher);
